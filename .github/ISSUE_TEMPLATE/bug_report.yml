@@ -1,0 +1,20 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Include steps to reproduce. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What did you expect? }
+  - type: input
+    id: version
+    attributes: { label: Musictify version, placeholder: "0.1.0" }
+  - type: input
+    id: os
+    attributes: { label: OS, placeholder: "Windows 11 23H2" }
+  - type: textarea
+    id: logs
+    attributes: { label: Logs, description: Please remove any personal paths or data., render: text }
