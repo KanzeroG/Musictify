@@ -24,6 +24,16 @@ use crate::queue::{PlayQueue, QueueItem, RepeatMode};
 const PRELOAD_WINDOW: Duration = Duration::from_secs(8);
 const POSITION_INTERVAL: Duration = Duration::from_millis(500);
 const UPCOMING_LIMIT: usize = 100;
+const TRANSIENT_WINDOW: Duration = Duration::from_secs(5);
+const TRANSIENT_LIMIT: usize = 20;
+const RECOVERY_COOLDOWN: Duration = Duration::from_secs(3);
+
+/// Errors after which the output stream no longer works and must be rebuilt.
+fn is_fatal(e: &rodio::cpal::Error) -> bool {
+    use rodio::CpalErrorKind as K;
+    matches!(e.kind(), K::DeviceNotAvailable | K::StreamInvalidated | K::HostUnavailable)
+}
+
 /// "Previous" restarts the current track instead when we are further in than this.
 const RESTART_THRESHOLD: Duration = Duration::from_secs(3);
 
@@ -113,8 +123,12 @@ pub enum Command {
     SetOutputDevice(Option<String>),
     /// Request a fresh `State` event.
     Refresh,
-    /// Internal: the output stream reported an error (e.g. device unplugged).
-    DeviceError(String),
+    /// Internal: the output stream reported an error. `fatal` means the stream is gone
+    /// (device unplugged, stream invalidated) and must be rebuilt.
+    DeviceError {
+        message: String,
+        fatal: bool,
+    },
     Shutdown,
 }
 
@@ -211,6 +225,9 @@ struct Worker {
     speed: f32,
     output_device: Option<String>,
     listened: Duration,
+    /// Output-recovery bookkeeping, so a misbehaving device can't cause a rebuild loop.
+    last_recovery: Option<Instant>,
+    transient_errors: Vec<Instant>,
     last_tick: Instant,
     last_position_emit: Instant,
 }
@@ -238,6 +255,8 @@ impl Worker {
             listened: Duration::ZERO,
             last_tick: Instant::now(),
             last_position_emit: Instant::now(),
+            last_recovery: None,
+            transient_errors: Vec::new(),
         }
     }
 
@@ -267,7 +286,7 @@ impl Worker {
         }
         let tx = self.self_tx.clone();
         let on_error = move |e: rodio::cpal::Error| {
-            let _ = tx.send(Command::DeviceError(e.to_string()));
+            let _ = tx.send(Command::DeviceError { fatal: is_fatal(&e), message: e.to_string() });
         };
         let host = rodio::cpal::default_host();
         let preferred = self.output_device.as_ref().and_then(|id| {
@@ -533,20 +552,55 @@ impl Worker {
                 self.output_device = id;
                 self.reopen_output();
             }
-            Command::DeviceError(msg) => {
-                log::warn!("audio output error: {msg}");
-                (self.emit)(EngineEvent::Error { message: format!("Audio output error: {msg}"), track_id: None });
-                // Pause on device loss (headphones unplugged must not blast speakers), then try to
-                // recover on whatever device is available now.
-                if self.status == PlaybackStatus::Playing {
-                    self.status = PlaybackStatus::Paused;
-                }
-                self.reopen_output();
-            }
+            Command::DeviceError { message, fatal } => self.on_device_error(&message, fatal),
             Command::Refresh => {}
             Command::Shutdown => unreachable!("handled in run loop"),
         }
         self.emit_state();
+    }
+
+    fn on_device_error(&mut self, message: &str, fatal: bool) {
+        let now = Instant::now();
+        if !fatal {
+            // Transient (xrun, backend hiccup): the stream keeps running. Only escalate when
+            // errors persist, which indicates a broken stream that needs rebuilding.
+            self.transient_errors.retain(|t| now - *t < TRANSIENT_WINDOW);
+            self.transient_errors.push(now);
+            log::debug!("transient audio output error: {message}");
+            if self.transient_errors.len() < TRANSIENT_LIMIT {
+                return;
+            }
+            log::warn!("persistent audio output errors ({message}); rebuilding output");
+        } else {
+            log::warn!("audio output lost: {message}");
+        }
+        self.transient_errors.clear();
+        if self.last_recovery.is_some_and(|t| now - t < RECOVERY_COOLDOWN) {
+            // We just rebuilt and it failed again: stop instead of looping, and tell the user once.
+            self.drop_output();
+            if self.status == PlaybackStatus::Playing {
+                self.status = PlaybackStatus::Paused;
+            }
+            (self.emit)(EngineEvent::Error {
+                message: format!(
+                    "Audio output stopped working ({message}). Press play to retry or choose another output device."
+                ),
+                track_id: None,
+            });
+            self.last_recovery = None;
+            return;
+        }
+        self.last_recovery = Some(now);
+        // Pause on device loss (unplugged headphones must not fall through to the speakers);
+        // the user resumes explicitly. For persistent transient errors keep playing.
+        if fatal && self.status == PlaybackStatus::Playing {
+            self.status = PlaybackStatus::Paused;
+            (self.emit)(EngineEvent::Error {
+                message: "Audio device disconnected — playback paused.".into(),
+                track_id: None,
+            });
+        }
+        self.reopen_output();
     }
 
     fn reopen_output(&mut self) {

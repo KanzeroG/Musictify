@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/audio-engine", "crates/library"]
+members = ["crates/audio-engine", "crates/library", "src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -19,7 +19,6 @@ log = "0.4"
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
 strip = true
 
 # Decoding in debug builds is very slow without optimisation; keep audio deps fast.

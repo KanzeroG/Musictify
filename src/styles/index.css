@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+/*
+ * Musictify design tokens. Components use these via Tailwind utilities such as
+ * `bg-surface`, `text-muted` and `text-accent`. The accent is set at runtime from settings.
+ */
+@theme {
+  --color-base: var(--mt-base);
+  --color-surface: var(--mt-surface);
+  --color-surface-2: var(--mt-surface-2);
+  --color-elevated: var(--mt-elevated);
+  --color-hover: var(--mt-hover);
+  --color-active: var(--mt-active);
+  --color-line: var(--mt-line);
+  --color-fg: var(--mt-fg);
+  --color-muted: var(--mt-muted);
+  --color-subtle: var(--mt-subtle);
+  --color-accent: var(--mt-accent);
+  --color-accent-hover: var(--mt-accent-hover);
+  --color-on-accent: var(--mt-on-accent);
+  --color-danger: #f3727f;
+  --color-warning: #ffa42b;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  --radius-panel: 8px;
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --mt-base: #000000;
+  --mt-surface: #121413;
+  --mt-surface-2: #1a1d1c;
+  --mt-elevated: #242827;
+  --mt-hover: #2a2e2d;
+  --mt-active: #333837;
+  --mt-line: #2a2e2c;
+  --mt-fg: #f4f6f5;
+  --mt-muted: #a9b1ad;
+  --mt-subtle: #737c78;
+  --mt-accent: #2ee6a6;
+  --mt-accent-hover: #5bf0be;
+  --mt-on-accent: #04140d;
+  --mt-scroll: #ffffff38;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --mt-base: #e9ecea;
+  --mt-surface: #ffffff;
+  --mt-surface-2: #f3f5f4;
+  --mt-elevated: #ffffff;
+  --mt-hover: #eceeed;
+  --mt-active: #e1e4e2;
+  --mt-line: #dde1df;
+  --mt-fg: #111413;
+  --mt-muted: #545c58;
+  --mt-subtle: #7d8682;
+  --mt-on-accent: #04140d;
+  --mt-scroll: #0000002e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--mt-base);
+  color: var(--mt-fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable="true"],
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+button {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mt-fg);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+
+/* Thin overlay-style scrollbars, like native desktop apps. */
+.scroll-area {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.scroll-area:hover {
+  scrollbar-color: var(--mt-scroll) transparent;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 12px;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+.scroll-area:hover::-webkit-scrollbar-thumb {
+  background-color: var(--mt-scroll);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Range input used for seek and volume bars. */
+.mt-range {
+  --fill: 0%;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 12px;
+  background: transparent;
+  width: 100%;
+  margin: 0;
+}
+.mt-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--mt-fg) var(--fill), color-mix(in srgb, var(--mt-fg) 25%, transparent) var(--fill));
+}
+.mt-range:hover::-webkit-slider-runnable-track,
+.mt-range:focus-visible::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--mt-accent) var(--fill), color-mix(in srgb, var(--mt-fg) 25%, transparent) var(--fill));
+}
+.mt-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--mt-fg);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.mt-range:hover::-webkit-slider-thumb,
+.mt-range:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+.mt-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mt-fg) 25%, transparent);
+}
+.mt-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--mt-fg);
+}
+.mt-range:hover::-moz-range-progress {
+  background: var(--mt-accent);
+}
+.mt-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mt-fg);
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--mt-surface-2) 0%, var(--mt-hover) 50%, var(--mt-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-in {
+  animation: fade-in 160ms var(--ease-out-quart);
+}
+
+/* Playing indicator bars */
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite;
+}
+
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
