@@ -86,10 +86,10 @@ fn upload_sync_and_stream_between_two_devices() {
     lib_a.set_favorite("track", &track.id, true).unwrap();
     a.connect(&url, &pass, "Device A").unwrap();
     a.start_workers(1);
-    assert_eq!(a.upload_tracks(&[track.id.clone()]), 1);
+    assert_eq!(a.upload_tracks(std::slice::from_ref(&track.id)), 1);
     assert!(wait_until(|| lib_a.track(&track.id).unwrap().in_cloud, 60), "upload finished: {:?}", a.jobs());
     let p = lib_a.create_playlist("Synced", "", None).unwrap();
-    lib_a.add_to_playlist(&p.id, &[track.id.clone()], false).unwrap();
+    lib_a.add_to_playlist(&p.id, std::slice::from_ref(&track.id), false).unwrap();
     let (pushed, _) = a.sync_now().unwrap();
     assert!(pushed >= 3, "track, favourite and playlist pushed (got {pushed})");
 
