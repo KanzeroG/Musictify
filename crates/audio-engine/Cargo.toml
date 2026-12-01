@@ -1,0 +1,17 @@
+[package]
+name = "musictify-audio"
+description = "Musictify playback engine: queue management, gapless playback and output device handling."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-all"] }
+serde.workspace = true
+thiserror.workspace = true
+log.workspace = true
+fastrand = "2"
+
+[dev-dependencies]
+serde_json.workspace = true

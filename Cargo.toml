@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["crates/audio-engine", "crates/library"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/KanzeroG/Musictify"
+rust-version = "1.85"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+log = "0.4"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+# Decoding in debug builds is very slow without optimisation; keep audio deps fast.
+[profile.dev.package."*"]
+opt-level = 2
