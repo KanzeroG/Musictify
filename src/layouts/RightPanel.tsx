@@ -19,7 +19,9 @@ export function RightPanel() {
   const panel = useUi((s) => s.rightPanel);
   const width = useUi((s) => s.rightPanelWidth);
   const startW = useRef(width);
-  if (!panel) return null;
+  const hasTrack = usePlayer((s) => !!s.state?.current);
+  // Like other desktop players, the Now Playing panel only takes space once something is loaded.
+  if (!panel || (panel === "nowPlaying" && !hasTrack)) return null;
   return (
     <aside aria-label={panel === "queue" ? "Queue" : "Now playing"} className="relative flex h-full shrink-0 flex-col overflow-hidden rounded-[var(--radius-panel)] bg-surface" style={{ width }}>
       <ResizeHandle

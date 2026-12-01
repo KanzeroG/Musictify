@@ -10,6 +10,8 @@ interface PlayerStore {
   positionMs: number;
   positionAt: number;
   currentTrack: Track | null;
+  /** Wall-clock time (ms) when a timed sleep timer fires, derived from engine state. */
+  sleepEndsAt: number | null;
 
   playTracks: (ids: string[], start?: number, opts?: { shuffle?: boolean }) => Promise<void>;
   toggle: () => void;
@@ -32,6 +34,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   positionMs: 0,
   positionAt: 0,
   currentTrack: null,
+  sleepEndsAt: null,
 
   playTracks: async (ids, start = 0, opts) => {
     if (ids.length === 0) return;
@@ -98,7 +101,13 @@ export async function startPlayerEvents() {
   started = true;
   await listen<PlayerState>("player://state", async ({ payload }) => {
     const prevId = usePlayer.getState().state?.current?.trackId;
-    usePlayer.setState({ state: payload, positionMs: payload.positionMs, positionAt: performance.now() });
+    const remaining = payload.sleepTimer?.remainingMs;
+    usePlayer.setState({
+      state: payload,
+      positionMs: payload.positionMs,
+      positionAt: performance.now(),
+      sleepEndsAt: remaining != null ? Date.now() + remaining : null,
+    });
     const id = payload.current?.trackId;
     if (id && id !== prevId) {
       try {

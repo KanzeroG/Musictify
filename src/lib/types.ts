@@ -201,7 +201,10 @@ export interface PlayerState {
   upNext: QueueItem[];
   contextUpcoming: QueueItem[];
   outputDevice: string | null;
+  sleepTimer: { remainingMs: number | null; endOfTrack: boolean } | null;
 }
+
+export type SleepTimer = { kind: "after"; ms: number } | { kind: "endOfTrack" };
 
 export interface OutputDevice {
   id: string;
@@ -236,6 +239,7 @@ export type PlayerCommand =
   | { type: "clearUpNext" }
   | { type: "jumpUpNext"; index: number }
   | { type: "jumpContext"; index: number }
+  | { type: "sleepTimer"; timer: SleepTimer | null }
   | { type: "refresh" };
 
 // ---- cloud ----

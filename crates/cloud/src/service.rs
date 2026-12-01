@@ -457,37 +457,13 @@ impl CloudService {
     fn maybe_convert(&self, source: &Path, cancel: &AtomicBool) -> CloudResult<Option<PathBuf>> {
         let s = self.settings();
         let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-        if !s.convert_lossless || !matches!(ext.as_str(), "wav" | "aif" | "aiff") {
+        if !s.convert_lossless || !is_lossless_convertible(&ext) {
             return Ok(None);
         }
         let ffmpeg = s.ffmpeg_path.unwrap_or_else(|| "ffmpeg".into());
         let out = self.0.paths.temp.join(format!("convert-{}.flac", std::process::id() as u64 ^ now_ms() as u64));
-        let mut child = Command::new(&ffmpeg)
-            .args(["-nostdin", "-loglevel", "error", "-y", "-i"])
-            .arg(source)
-            .args(["-map", "0:a", "-map", "0:v?", "-c:a", "flac", "-c:v", "copy", "-map_metadata", "0"])
-            .arg(&out)
-            .spawn()
-            .map_err(|e| {
-                CloudError::Other(format!(
-                    "FFmpeg not available ({ffmpeg}): {e}. Disable conversion or set the FFmpeg path in Settings."
-                ))
-            })?;
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                let _ = child.kill();
-                let _ = std::fs::remove_file(&out);
-                return Err(CloudError::Cancelled);
-            }
-            if let Some(status) = child.try_wait()? {
-                if !status.success() {
-                    let _ = std::fs::remove_file(&out);
-                    return Err(CloudError::Other(format!("FFmpeg conversion failed ({status})")));
-                }
-                return Ok(Some(out));
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        convert_to_flac(&ffmpeg, source, &out, cancel)?;
+        Ok(Some(out))
     }
 
     fn do_download(
@@ -642,10 +618,115 @@ impl CloudService {
     }
 }
 
+/// Only uncompressed PCM containers are converted (to lossless FLAC). Lossy formats are never
+/// re-encoded, because lossy-to-lossy conversion always loses quality.
+pub fn is_lossless_convertible(ext: &str) -> bool {
+    matches!(ext, "wav" | "aif" | "aiff")
+}
+
+/// Convert `source` to FLAC at `out` with FFmpeg, keeping tags and cover art. Cancellable; a
+/// partial output file is removed on failure or cancellation.
+pub fn convert_to_flac(ffmpeg: &str, source: &Path, out: &Path, cancel: &AtomicBool) -> CloudResult<()> {
+    let mut child = Command::new(ffmpeg)
+        .args(["-nostdin", "-loglevel", "error", "-y", "-i"])
+        .arg(source)
+        .args(["-map", "0:a", "-map", "0:v?", "-c:a", "flac", "-c:v", "copy", "-map_metadata", "0"])
+        .arg(out)
+        .spawn()
+        .map_err(|e| {
+            CloudError::Other(format!(
+                "FFmpeg not available ({ffmpeg}): {e}. Disable conversion or set the FFmpeg path in Settings."
+            ))
+        })?;
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(out);
+            return Err(CloudError::Cancelled);
+        }
+        if let Some(status) = child.try_wait()? {
+            if !status.success() {
+                let _ = std::fs::remove_file(out);
+                return Err(CloudError::Other(format!("FFmpeg conversion failed ({status})")));
+            }
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 fn not_connected() -> CloudError {
     CloudError::Other("Not connected to a Cloud API".into())
 }
 
 fn err_other(e: impl std::fmt::Display) -> CloudError {
     CloudError::Other(e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn have_ffmpeg() -> bool {
+        Command::new("ffmpeg").arg("-version").output().is_ok()
+    }
+
+    #[test]
+    fn only_uncompressed_formats_are_converted() {
+        for ext in ["wav", "aif", "aiff"] {
+            assert!(is_lossless_convertible(ext));
+        }
+        for ext in ["mp3", "m4a", "ogg", "opus", "flac", "aac"] {
+            assert!(!is_lossless_convertible(ext), "{ext} must never be re-encoded");
+        }
+    }
+
+    #[test]
+    fn converts_wav_to_flac_and_handles_failures() {
+        if !have_ffmpeg() {
+            eprintln!("ffmpeg missing; skipping");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("in.wav");
+        let ok = Command::new("ffmpeg")
+            .args([
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=330:duration=3",
+                "-ac",
+                "2",
+                "-metadata",
+                "title=Converted",
+            ])
+            .arg(&wav)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+
+        let out = dir.path().join("out.flac");
+        convert_to_flac("ffmpeg", &wav, &out, &AtomicBool::new(false)).unwrap();
+        let bytes = std::fs::read(&out).unwrap();
+        assert_eq!(&bytes[..4], b"fLaC");
+        assert!(bytes.len() < std::fs::metadata(&wav).unwrap().len() as usize, "FLAC is smaller than WAV");
+        let meta = musictify_library::scan::read_metadata(&out).unwrap();
+        assert!(meta.duration_ms.abs_diff(3000) < 50, "duration preserved: {}", meta.duration_ms);
+        assert_eq!(meta.title, "Converted", "tags preserved");
+
+        // Cancellation leaves no partial file.
+        let cancelled = dir.path().join("cancelled.flac");
+        let r = convert_to_flac("ffmpeg", &wav, &cancelled, &AtomicBool::new(true));
+        assert!(matches!(r, Err(CloudError::Cancelled)));
+        assert!(!cancelled.exists());
+
+        // A missing FFmpeg gives an actionable message.
+        let r = convert_to_flac("/nonexistent/ffmpeg", &wav, &dir.path().join("x.flac"), &AtomicBool::new(false));
+        assert!(matches!(r, Err(CloudError::Other(m)) if m.contains("FFmpeg not available")));
+    }
 }

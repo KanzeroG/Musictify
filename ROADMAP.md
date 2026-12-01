@@ -49,7 +49,7 @@ A feature is only marked ✅ once it has been exercised by automated tests or in
   (two-device end-to-end test against `wrangler dev`; byte-identical streaming)
 - ✅ Playing cloud-only songs: streamed into an LRU cache before decoding; upcoming songs prefetched (verified in app)
 - ✅ Offline downloads (never auto-evicted) vs. cache with configurable limit; Downloads page; cloud/offline badges
-- 🟡 Optional FFmpeg conversion (WAV/AIFF → FLAC only, no lossy re-encoding) — implemented, not yet covered by a test
+- ✅ Optional FFmpeg conversion (WAV/AIFF → FLAC only, no lossy re-encoding; tags kept, cancellable — unit tests)
 - ⬜ Progressive streaming (start playback before the whole file is cached)
 - ⬜ "Downloaded only" offline mode toggle
 - ⬜ Additional storage backends behind the API (B2, COS, AWS S3, MinIO)
@@ -58,7 +58,8 @@ A feature is only marked ✅ once it has been exercised by automated tests or in
 - ✅ Synced lyrics (LRC sidecar, embedded, manual import), click-to-seek, fullscreen lyrics
 - ✅ Listening statistics; history-based mixes; related tracks
 - ✅ Fullscreen Now Playing
-- ⬜ Equalizer, crossfade, ReplayGain/normalization, sleep timer, visualizer
+- ✅ Sleep timer (timed with 10 s fade-out, or end of current track; runs in the engine so it works minimized — device test)
+- ⬜ Equalizer, crossfade, ReplayGain/normalization, visualizer
 - ⬜ Smart playlists; mini player window; Discord Rich Presence (opt-in)
 
 ## Phase 6 — Optimization and release

@@ -230,7 +230,7 @@ function QuickCard({ item, onHover }: { item: QuickItem; onHover: (c: string | n
     <div
       role="link"
       tabIndex={0}
-      className="group relative flex h-16 items-center gap-3 overflow-hidden rounded bg-white/[0.07] pr-3 transition-colors hover:bg-white/[0.16]"
+      className="group relative flex h-16 items-center gap-3 overflow-hidden rounded bg-fg/[0.07] pr-3 transition-colors hover:bg-fg/[0.14]"
       onClick={() => navigate(item.route)}
       onKeyDown={(e) => e.key === "Enter" && navigate(item.route)}
       onMouseEnter={async () => {

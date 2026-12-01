@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use musictify_audio::{list_output_devices, Command, OutputDevice, QueueItem, RepeatMode};
+use musictify_audio::{list_output_devices, Command, OutputDevice, QueueItem, RepeatMode, SleepTimer};
 use musictify_library::{
     lyrics, m3u, AlbumSummary, ArtistSummary, Library, LibraryCounts, ListeningStats, Mix, MusicFolder, Playlist,
     PlaylistFolder, ScanReport, SearchResults, Track, TrackEdit, TrackQuery,
@@ -738,6 +738,7 @@ enum PlayerCommand {
     ClearUpNext,
     JumpUpNext { index: usize },
     JumpContext { index: usize },
+    SleepTimer { timer: Option<SleepTimer> },
     Refresh,
 }
 
@@ -765,6 +766,7 @@ fn player_command(state: State<'_, AppState>, command: PlayerCommand) -> CmdResu
         PlayerCommand::ClearUpNext => Command::ClearUpNext,
         PlayerCommand::JumpUpNext { index } => Command::JumpUpNext(index),
         PlayerCommand::JumpContext { index } => Command::JumpContext(index),
+        PlayerCommand::SleepTimer { timer } => Command::SetSleepTimer(timer),
         PlayerCommand::Refresh => Command::Refresh,
     };
     state.engine.send(cmd);

@@ -95,10 +95,12 @@ button {
   cursor: default;
 }
 
-:focus-visible {
-  outline: 2px solid var(--mt-fg);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* In a layer so utilities such as `outline-none` can override it (unlayered CSS beats Tailwind utilities). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--mt-fg);
+    outline-offset: 2px;
+  }
 }
 
 .boot-splash {

@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 
 use musictify_audio::{AudioEngine, Command, EngineEvent, PlaybackStatus, QueueItem};
 
+/// Device tests share one audio output; run them one at a time.
+static DEVICE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn tone(dir: &std::path::Path, name: &str, secs: u32) -> PathBuf {
     let out = dir.join(name);
     let ok = Proc::new("ffmpeg")
@@ -42,6 +45,7 @@ fn plays_seeks_and_advances_gaplessly() {
         eprintln!("set MUSICTIFY_DEVICE_TESTS=1 to run device tests");
         return;
     }
+    let _device = DEVICE.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("musictify-engine-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let items: Vec<QueueItem> = [("a.flac", 3), ("b.flac", 2)]
@@ -106,4 +110,45 @@ fn plays_seeks_and_advances_gaplessly() {
         Duration::from_secs(5),
         |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Stopped && s.current.is_none())
     ));
+}
+
+#[test]
+fn sleep_timer_pauses_and_end_of_track_stops_before_next_song() {
+    if std::env::var("MUSICTIFY_DEVICE_TESTS").as_deref() != Ok("1") {
+        eprintln!("set MUSICTIFY_DEVICE_TESTS=1 to run device tests");
+        return;
+    }
+    let _device = DEVICE.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("musictify-sleep-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let items: Vec<QueueItem> = [("s1.flac", 3), ("s2.flac", 3)]
+        .iter()
+        .map(|(n, s)| QueueItem { track_id: n.to_string(), path: tone(&dir, n, *s), duration_ms: None })
+        .collect();
+    let (tx, rx) = mpsc::channel();
+    let engine = AudioEngine::spawn(0.5, None, move |ev| {
+        let _ = tx.send(ev);
+    });
+
+    // Timed: pauses after ~1 s and reports the timer while running.
+    engine.send(Command::Load { items: items.clone(), start: 0, position_ms: 0, autoplay: true });
+    engine.send(Command::SetSleepTimer(Some(musictify_audio::SleepTimer::After { ms: 1000 })));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(2),
+        |e| matches!(e, EngineEvent::State(s) if s.sleep_timer.is_some_and(|t| t.remaining_ms.is_some()))
+    ));
+    let started = Instant::now();
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(3),
+        |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Paused && s.sleep_timer.is_none())
+    ));
+    assert!(started.elapsed() < Duration::from_millis(1500));
+
+    // End of track: the first song finishes, the second is loaded but not played.
+    engine.send(Command::Load { items, start: 0, position_ms: 0, autoplay: true });
+    engine.send(Command::SetSleepTimer(Some(musictify_audio::SleepTimer::EndOfTrack)));
+    assert!(wait_for(&rx, Duration::from_secs(6), |e| matches!(e, EngineEvent::State(s)
+        if s.status == PlaybackStatus::Paused && s.current.as_ref().is_some_and(|c| c.track_id == "s2.flac") && s.sleep_timer.is_none())));
 }

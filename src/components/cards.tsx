@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { dominantColor } from "@/lib/artwork";
 import { usePlayer } from "@/stores/player";
 import { useUi } from "@/stores/ui";
-import { Artwork, cx, PlayCircle, Skeleton, useElementWidth } from "./ui";
+import { Artwork, PlayCircle, Skeleton, useElementWidth } from "./ui";
 
 export interface CardProps {
   title: string;
@@ -148,9 +148,11 @@ export function CollectionHeader({
   onArtworkClick?: () => void;
 }) {
   const color = useArtworkColor(artworkId ?? mosaic?.[0]);
-  const size = title.length > 40 ? "text-4xl" : title.length > 22 ? "text-5xl" : "text-7xl";
+  // Scale with the header's own width (container query units) so short titles stay on one line
+  // and long ones shrink instead of overflowing.
+  const fontSize = title.length > 40 ? "clamp(1.75rem, 4.5cqi, 3rem)" : title.length > 18 ? "clamp(2rem, 6cqi, 4rem)" : "clamp(2.25rem, 8.5cqi, 5.5rem)";
   return (
-    <header className="relative px-6 pb-6 pt-16" style={{ background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 45%, var(--mt-surface)))` }}>
+    <header className="@container relative px-6 pb-6 pt-16" style={{ background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 45%, var(--mt-surface)))` }}>
       <div className="flex items-end gap-6">
         <button
           type="button"
@@ -170,7 +172,7 @@ export function CollectionHeader({
         </button>
         <div className="min-w-0 pb-1">
           <div className="text-sm font-medium text-white/90">{type}</div>
-          <h1 className={cx("my-2 line-clamp-2 font-display font-black leading-[1.05] tracking-tight text-white", size)} title={title}>
+          <h1 className="my-2 line-clamp-2 font-display font-black leading-[1.05] tracking-tight text-white [overflow-wrap:anywhere]" style={{ fontSize }} title={title}>
             {title}
           </h1>
           {description && <p className="mb-2 line-clamp-2 text-sm text-white/70">{description}</p>}

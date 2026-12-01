@@ -156,7 +156,7 @@ export function NoMusic() {
     <EmptyState
       icon={<Music2 size={48} />}
       title="Your library is empty"
-      description="Add a folder with your music. Musictify reads your files in place — nothing is uploaded or copied."
+      description="Add a folder with your music, or drag and drop files and folders anywhere onto this window. Musictify reads your files in place — nothing is uploaded or copied."
       action={
         <div className="flex gap-2">
           <Button variant="primary" onClick={addMusicFolder}>

@@ -24,6 +24,7 @@ use crate::queue::{PlayQueue, QueueItem, RepeatMode};
 const PRELOAD_WINDOW: Duration = Duration::from_secs(8);
 const POSITION_INTERVAL: Duration = Duration::from_millis(500);
 const UPCOMING_LIMIT: usize = 100;
+const SLEEP_FADE: Duration = Duration::from_secs(10);
 const TRANSIENT_WINDOW: Duration = Duration::from_secs(5);
 const TRANSIENT_LIMIT: usize = 20;
 const RECOVERY_COOLDOWN: Duration = Duration::from_secs(3);
@@ -61,6 +62,25 @@ pub struct PlayerState {
     pub context_upcoming: Vec<QueueItem>,
     /// Persisted device id, `None` = follow the system default.
     pub output_device: Option<String>,
+    pub sleep_timer: Option<SleepTimerState>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SleepTimer {
+    /// Pause after this many milliseconds of wall-clock time (with a short fade-out).
+    #[serde(rename_all = "camelCase")]
+    After { ms: u64 },
+    /// Pause when the current track ends.
+    EndOfTrack,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SleepTimerState {
+    /// Remaining milliseconds for a timed sleep; `None` for end-of-track.
+    pub remaining_ms: Option<u64>,
+    pub end_of_track: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -121,6 +141,8 @@ pub enum Command {
     JumpContext(usize),
     RemoveTrack(String),
     SetOutputDevice(Option<String>),
+    /// Start (`Some`) or cancel (`None`) the sleep timer.
+    SetSleepTimer(Option<SleepTimer>),
     /// Request a fresh `State` event.
     Refresh,
     /// Internal: the output stream reported an error. `fatal` means the stream is gone
@@ -245,6 +267,8 @@ struct Worker {
     speed: f32,
     output_device: Option<String>,
     listened: Duration,
+    sleep_deadline: Option<Instant>,
+    sleep_end_of_track: bool,
     /// Output-recovery bookkeeping, so a misbehaving device can't cause a rebuild loop.
     last_recovery: Option<Instant>,
     transient_errors: Vec<Instant>,
@@ -274,6 +298,8 @@ impl Worker {
             speed: 1.0,
             output_device,
             listened: Duration::ZERO,
+            sleep_deadline: None,
+            sleep_end_of_track: false,
             last_tick: Instant::now(),
             last_position_emit: Instant::now(),
             last_recovery: None,
@@ -427,6 +453,11 @@ impl Worker {
         self.finish_current(natural);
         let play = natural || self.status != PlaybackStatus::Stopped;
         match self.queue.advance(natural).cloned() {
+            Some(item) if natural && self.sleep_end_of_track => {
+                // Sleep timer: stop before the next song, ready to resume from it.
+                self.sleep_end_of_track = false;
+                self.load(item, Duration::ZERO, false);
+            }
             Some(item) => self.load(item, Duration::ZERO, play || natural),
             None => self.stop(),
         }
@@ -576,6 +607,29 @@ impl Worker {
                     self.validate_preload();
                 }
             }
+            Command::SetSleepTimer(timer) => {
+                self.sleep_deadline = None;
+                self.sleep_end_of_track = false;
+                match timer {
+                    Some(SleepTimer::After { ms }) => {
+                        self.sleep_deadline = Some(Instant::now() + Duration::from_millis(ms))
+                    }
+                    Some(SleepTimer::EndOfTrack) => {
+                        self.sleep_end_of_track = true;
+                        // A gapless successor may already be queued; drop it so we stop at the boundary.
+                        if self.preloaded.is_some() {
+                            if let Some(cur) = self.queue.current().cloned() {
+                                let (pos, play, listened) =
+                                    (self.position(), self.status == PlaybackStatus::Playing, self.listened);
+                                self.load(cur, pos, play);
+                                self.listened = listened;
+                            }
+                        }
+                    }
+                    None => {}
+                }
+                self.apply_volume();
+            }
             Command::SetOutputDevice(id) => {
                 self.output_device = id;
                 self.reopen_output();
@@ -698,6 +752,25 @@ impl Worker {
         }
         self.last_tick = now;
 
+        if let Some(deadline) = self.sleep_deadline {
+            if self.status == PlaybackStatus::Playing {
+                if now >= deadline {
+                    self.sleep_deadline = None;
+                    self.pause();
+                    self.apply_volume(); // restore full volume for the next resume
+                    self.emit_state();
+                    return;
+                }
+                // Fade out over the last few seconds.
+                if let Some(p) = &self.player {
+                    let left = (deadline - now).as_secs_f32();
+                    if left < SLEEP_FADE.as_secs_f32() {
+                        p.set_volume(self.effective_volume() * (left / SLEEP_FADE.as_secs_f32()));
+                    }
+                }
+            }
+        }
+
         let Some(player) = &self.player else { return };
         let queued = player.len();
 
@@ -719,7 +792,8 @@ impl Worker {
             return;
         }
 
-        if self.status == PlaybackStatus::Playing && self.preloaded.is_none() && queued == 1 {
+        if self.status == PlaybackStatus::Playing && self.preloaded.is_none() && queued == 1 && !self.sleep_end_of_track
+        {
             if let (Some(total), Some(next)) = (self.duration, self.queue.peek_next().cloned()) {
                 let remaining = total.saturating_sub(player.get_pos());
                 if remaining <= PRELOAD_WINDOW {
@@ -764,6 +838,14 @@ impl Worker {
             up_next: self.queue.up_next().cloned().collect(),
             context_upcoming: self.queue.context_upcoming(UPCOMING_LIMIT),
             output_device: self.output_device.clone(),
+            sleep_timer: if self.sleep_end_of_track {
+                Some(SleepTimerState { remaining_ms: None, end_of_track: true })
+            } else {
+                self.sleep_deadline.map(|d| SleepTimerState {
+                    remaining_ms: Some(d.saturating_duration_since(Instant::now()).as_millis() as u64),
+                    end_of_track: false,
+                })
+            },
         }));
     }
 }

@@ -4,6 +4,7 @@ import {
   ListMusic,
   Maximize2,
   MicVocal,
+  Moon,
   MonitorSpeaker,
   Repeat,
   Repeat1,
@@ -21,14 +22,14 @@ import { Artwork, cx, IconButton, PauseGlyph, PlayGlyph, Slider } from "@/compon
 import { trackMenu } from "@/features/trackActions";
 import { api, errorMessage } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
-import type { OutputDevice } from "@/lib/types";
+import type { OutputDevice, SleepTimer } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 import { currentPosition, usePlayer } from "@/stores/player";
 import { toast, useUi } from "@/stores/ui";
 
 export function PlayerBar() {
   return (
-    <footer className="grid h-[72px] shrink-0 grid-cols-[minmax(180px,1fr)_minmax(320px,722px)_minmax(180px,1fr)] items-center gap-4 px-2" aria-label="Player">
+    <footer className="grid h-[72px] shrink-0 grid-cols-[minmax(180px,1fr)_minmax(300px,620px)_minmax(180px,1fr)] items-center gap-4 px-2" aria-label="Player">
       <NowPlayingInfo />
       <Transport />
       <ExtraControls />
@@ -175,9 +176,11 @@ function ExtraControls() {
 
   return (
     <div className="flex items-center justify-end gap-1 pr-2">
-      <IconButton label="Now playing view" active={rightPanel === "nowPlaying"} onClick={() => toggleRightPanel("nowPlaying")}>
-        <SquarePlay size={18} />
-      </IconButton>
+      <span className="hidden min-[1500px]:contents">
+        <IconButton label="Now playing view" active={rightPanel === "nowPlaying"} onClick={() => toggleRightPanel("nowPlaying")}>
+          <SquarePlay size={18} />
+        </IconButton>
+      </span>
       <IconButton
         label="Lyrics"
         active={route.name === "lyrics"}
@@ -189,16 +192,19 @@ function ExtraControls() {
       <IconButton label="Queue" active={rightPanel === "queue"} onClick={() => toggleRightPanel("queue")}>
         <ListMusic size={18} />
       </IconButton>
+      <SleepButton />
       <DeviceButton />
       <IconButton label={muted ? "Unmute" : "Mute"} onClick={toggleMute}>
         <VolIcon size={18} />
       </IconButton>
-      <div className="w-24">
+      <div className="w-24 shrink-0">
         <Slider label="Volume" value={Math.round(shown * 100)} max={100} onChange={(v) => setVolume(v / 100)} />
       </div>
-      <IconButton label="Full screen" disabled={!hasTrack} onClick={() => setFullscreen(true)}>
-        <Maximize2 size={16} />
-      </IconButton>
+      <span className="hidden min-[1500px]:contents">
+        <IconButton label="Full screen" disabled={!hasTrack} onClick={() => setFullscreen(true)}>
+          <Maximize2 size={16} />
+        </IconButton>
+      </span>
     </div>
   );
 }
@@ -255,5 +261,47 @@ function DeviceRow({ label, hint, selected, onClick }: { label: string; hint?: s
       {hint && <span className="text-xs text-subtle">{hint}</span>}
       {selected && <Check size={16} />}
     </button>
+  );
+}
+
+const SLEEP_MINUTES = [5, 15, 30, 45, 60];
+
+/** Sleep timer: runs in the Rust engine, so it works while minimized or in the tray. */
+function SleepButton() {
+  const timer = usePlayer((s) => s.state?.sleepTimer ?? null);
+  const endsAt = usePlayer((s) => s.sleepEndsAt);
+  const hasTrack = usePlayer((s) => !!s.state?.current);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!endsAt) return;
+    const id = window.setInterval(() => tick((t) => t + 1), 15_000);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+
+  const minutesLeft = endsAt ? Math.max(1, Math.ceil((endsAt - Date.now()) / 60_000)) : null;
+  const label = timer?.endOfTrack ? "Sleep timer: end of track" : minutesLeft ? `Sleep timer: ${minutesLeft} min left` : "Sleep timer";
+  const set = (t: SleepTimer | null) => api.command({ type: "sleepTimer", timer: t }).catch((e) => toast(errorMessage(e), "error"));
+
+  return (
+    <IconButton
+      label={label}
+      active={!!timer}
+      disabled={!hasTrack && !timer}
+      onClick={(e) =>
+        useUi.getState().openMenu({
+          x: e.clientX - 180,
+          y: e.clientY - 300,
+          items: [
+            ...SLEEP_MINUTES.map((m) => ({ label: `${m} minutes`, onSelect: () => set({ kind: "after", ms: m * 60_000 }) })),
+            { label: "End of current track", icon: timer?.endOfTrack ? Check : undefined, onSelect: () => set({ kind: "endOfTrack" }) },
+            { label: "", separator: true },
+            { label: "Turn off timer", disabled: !timer, onSelect: () => set(null) },
+          ],
+        })
+      }
+    >
+      <Moon size={17} />
+      {minutesLeft && <span className="absolute -right-1 -top-1 rounded-full bg-accent px-1 text-[9px] font-bold leading-[14px] text-on-accent tabular">{minutesLeft}</span>}
+    </IconButton>
   );
 }
