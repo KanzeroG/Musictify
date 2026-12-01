@@ -1,13 +1,15 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowDownCircle, Clock3, Heart, ListMusic, MoreHorizontal, Music2, Shuffle, Sparkles } from "lucide-react";
+import { ArrowDownCircle, Clock3, Heart, ListMusic, MoreHorizontal, Shuffle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ActionBar, CollectionHeader } from "@/components/cards";
 import { TrackList, type TrackListProps } from "@/components/TrackList";
 import { useDialogs } from "@/components/overlays";
+import { LikeIcon } from "@/components/motion";
 import { Button, EmptyState, IconButton, PlayCircle, Skeleton } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { playlistMenu } from "@/layouts/Sidebar";
 import { api, errorMessage } from "@/lib/api";
+import { ART } from "@/lib/art";
 import { formatLongDuration, plural } from "@/lib/format";
 import type { SortField, Track, TrackSource } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
@@ -96,7 +98,7 @@ export function LikedPage() {
       />
       {loading && !data ? <ListSkeleton /> : null}
       {data && data.length === 0 && (
-        <EmptyState icon={<Heart size={48} />} title="Songs you like will appear here" description="Save songs by tapping the heart icon." />
+        <EmptyState art={ART.liked} title="Songs you like will appear here" description="Save songs by tapping the heart icon." />
       )}
       {data && data.length > 0 && (
         <>
@@ -154,7 +156,7 @@ export function NoMusic() {
   const navigate = useUi((s) => s.navigate);
   return (
     <EmptyState
-      icon={<Music2 size={48} />}
+      art={ART.library}
       title="Your library is empty"
       description="Add a folder with your music, or drag and drop files and folders anywhere onto this window. Musictify reads your files in place — nothing is uploaded or copied."
       action={
@@ -232,7 +234,7 @@ export function AlbumPage({ id }: { id: string }) {
                       useLibrary.setState((s) => ({ favoritesVersion: s.favoritesVersion + 1 }));
                     }}
                   >
-                    <Heart size={28} fill={a.liked ? "currentColor" : "none"} />
+                    <LikeIcon liked={a.liked} size={28} />
                   </IconButton>
                 </>
               )
@@ -296,7 +298,7 @@ export function PlaylistPage({ id }: { id: string }) {
           />
           {tracks.data.length === 0 ? (
             <EmptyState
-              icon={<ListMusic size={48} />}
+              art={ART.playlist}
               title="This playlist is empty"
               description="Right-click any song and choose “Add to playlist”, or drag songs onto this playlist in the sidebar."
             />
@@ -336,7 +338,7 @@ export function MixPage({ id }: { id: string }) {
         type="Mix · made from your listening"
         title={mix?.title ?? ""}
         mosaic={mix?.artworkIds}
-        icon={<Sparkles size={72} />}
+        icon={<img src={ART.mix} alt="" draggable={false} className="h-full w-full object-cover" />}
         description={mix?.description}
         meta={<span className="text-white/80">{tracks.data ? summary(tracks.data) : ""}</span>}
       />
@@ -367,7 +369,7 @@ export function DownloadsPage() {
       <CollectionHeader type="Offline" title="Downloads" icon={<ArrowDownCircle size={72} />} meta={<span>{data ? summary(data) : ""}</span>} />
       {loading && !data && <ListSkeleton />}
       {data?.length === 0 && (
-        <EmptyState icon={<ArrowDownCircle size={48} />} title="No downloads yet" description="Right-click a cloud song and choose “Download for offline” to keep it on this PC." />
+        <EmptyState art={ART.downloads} title="No downloads yet" description="Right-click a cloud song and choose “Download for offline” to keep it on this PC." />
       )}
       {data && data.length > 0 && (
         <>

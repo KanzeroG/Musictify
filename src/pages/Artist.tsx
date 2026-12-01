@@ -1,7 +1,8 @@
-import { Heart, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { useState } from "react";
 import { ActionBar, CardGrid, CollectionHeader, MediaCard, Shelf } from "@/components/cards";
 import { TrackList } from "@/components/TrackList";
+import { LikeIcon } from "@/components/motion";
 import { Button, EmptyState, IconButton, PlayCircle } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
@@ -49,7 +50,7 @@ export function ArtistPage({ id }: { id: string }) {
               useLibrary.setState((s) => ({ favoritesVersion: s.favoritesVersion + 1 }));
             }}
           >
-            <Heart size={28} fill={a.liked ? "currentColor" : "none"} />
+            <LikeIcon liked={a.liked} size={28} />
           </IconButton>
         )}
       </ActionBar>

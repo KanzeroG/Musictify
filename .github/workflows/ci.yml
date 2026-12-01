@@ -61,8 +61,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -95,6 +93,9 @@ jobs:
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: write # rustsec/audit-check publishes its result as a check run
     steps:
       - uses: actions/checkout@v4
       - uses: rustsec/audit-check@v2

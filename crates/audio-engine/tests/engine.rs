@@ -152,3 +152,40 @@ fn sleep_timer_pauses_and_end_of_track_stops_before_next_song() {
     assert!(wait_for(&rx, Duration::from_secs(6), |e| matches!(e, EngineEvent::State(s)
         if s.status == PlaybackStatus::Paused && s.current.as_ref().is_some_and(|c| c.track_id == "s2.flac") && s.sleep_timer.is_none())));
 }
+
+#[test]
+fn idle_time_before_load_is_not_listening_time() {
+    if std::env::var("MUSICTIFY_DEVICE_TESTS").as_deref() != Ok("1") {
+        eprintln!("set MUSICTIFY_DEVICE_TESTS=1 to run device tests");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("musictify-engine-idle-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let items = vec![QueueItem { track_id: "a".into(), path: tone(&dir, "a.flac", 3), duration_ms: None }];
+
+    let (tx, rx) = mpsc::channel();
+    let engine = AudioEngine::spawn(0.0, None, move |ev| {
+        let _ = tx.send(ev);
+    });
+
+    std::thread::sleep(Duration::from_secs(3));
+    engine.send(Command::Load { items, start: 0, position_ms: 0, autoplay: true });
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(5),
+        |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Playing)
+    ));
+    std::thread::sleep(Duration::from_millis(300));
+    engine.send(Command::Stop);
+
+    let mut listened = None;
+    assert!(wait_for(&rx, Duration::from_secs(2), |e| match e {
+        EngineEvent::TrackEnded { listened_ms, .. } => {
+            listened = Some(*listened_ms);
+            true
+        }
+        _ => false,
+    }));
+    let listened = listened.unwrap();
+    assert!((100..1_500).contains(&listened), "listened {listened} ms after ~300 ms of playback");
+}

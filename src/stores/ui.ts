@@ -21,6 +21,8 @@ export type LibraryTab = "songs" | "albums" | "artists" | "playlists";
 
 export type ToastKind = "info" | "error" | "warning";
 export interface Toast {
+  /** Set briefly before removal so the toast can animate out. */
+  leaving?: boolean;
   id: number;
   message: string;
   kind: ToastKind;
@@ -157,10 +159,12 @@ let toastId = 0;
 
 export function toast(message: string, kind: ToastKind = "info") {
   // Never stack identical messages (e.g. repeated errors).
-  if (useUi.getState().toasts.some((t) => t.message === message)) return;
+  if (useUi.getState().toasts.some((t) => t.message === message && !t.leaving)) return;
   const id = ++toastId;
   useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, kind }] }));
-  setTimeout(() => useUi.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === "error" ? 6000 : 3200);
+  const visibleMs = kind === "error" ? 6000 : 3200;
+  setTimeout(() => useUi.setState((s) => ({ toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) })), visibleMs);
+  setTimeout(() => useUi.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), visibleMs + 160);
 }
 
 /** Load persisted UI preferences. */

@@ -1,9 +1,10 @@
-import { Heart, ListMusic, Sparkles } from "lucide-react";
+import { Heart, ListMusic } from "lucide-react";
 import { useState } from "react";
 import { CardGrid, CardSkeletons, MediaCard, Shelf } from "@/components/cards";
 import { Artwork, cx, EqualizerIcon, PlayCircle, useElementWidth } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
+import { ART } from "@/lib/art";
 import { dominantColor } from "@/lib/artwork";
 import { greeting } from "@/lib/format";
 import type { Route } from "@/stores/ui";
@@ -62,7 +63,7 @@ export function HomePage() {
     });
   for (const m of mixes.data ?? []) {
     if (quick.length >= 3) break;
-    quick.push({ key: m.id, title: m.title, mosaic: m.artworkIds, icon: <Sparkles size={22} />, route: { name: "mix", id: m.id }, getTrackIds: async () => m.trackIds });
+    quick.push({ key: m.id, title: m.title, mosaic: m.artworkIds, icon: <MixArt />, route: { name: "mix", id: m.id }, getTrackIds: async () => m.trackIds });
   }
   for (const p of playlists.filter((p) => p.trackCount > 0)) {
     if (quick.length >= 6) break;
@@ -94,8 +95,8 @@ export function HomePage() {
     <div className="relative pb-10">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 transition-[background] duration-700"
-        style={{ background: `linear-gradient(to bottom, ${tint ?? "color-mix(in srgb, var(--mt-accent) 18%, transparent)"}, transparent)` }}
+        className="pointer-events-none absolute inset-x-0 top-0 tint h-80"
+        style={{ "--mt-tint": tint ?? "color-mix(in srgb, var(--mt-accent) 18%, transparent)", background: "linear-gradient(to bottom, var(--mt-tint), transparent)" } as React.CSSProperties}
       />
       <div className="relative px-3 pt-6">
         <h1 className="mb-5 px-3 text-3xl font-bold tracking-tight">{greeting()}</h1>
@@ -129,7 +130,7 @@ export function HomePage() {
           <Shelf title="Made for you">
             <CardGrid rows={1}>
               {mixes.data!.map((m) => (
-                <MediaCard key={m.id} title={m.title} subtitle={m.description} mosaic={m.artworkIds} icon={<Sparkles size={40} />} onOpen={() => navigate({ name: "mix", id: m.id })} getTrackIds={async () => m.trackIds} />
+                <MediaCard key={m.id} title={m.title} subtitle={m.description} mosaic={m.artworkIds} icon={<MixArt />} onOpen={() => navigate({ name: "mix", id: m.id })} getTrackIds={async () => m.trackIds} />
               ))}
             </CardGrid>
           </Shelf>
@@ -209,6 +210,10 @@ export function HomePage() {
   );
 }
 
+function MixArt() {
+  return <img src={ART.mix} alt="" draggable={false} className="h-full w-full object-cover" />;
+}
+
 function QuickGrid({ children }: { children: React.ReactNode }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const cols = width >= 1100 ? 4 : width >= 560 ? 2 : 1;
@@ -250,7 +255,7 @@ function QuickCard({ item, onHover }: { item: QuickItem; onHover: (c: string | n
         {item.title}
       </span>
       {active && <span className="group-hover:hidden"><EqualizerIcon playing={playing} /></span>}
-      <div className={cx("absolute right-3 top-1/2 -translate-y-1/2 transition-opacity", active ? "opacity-0 group-hover:opacity-100" : "opacity-0 group-hover:opacity-100")}>
+      <div className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
         <PlayCircle
           size={36}
           playing={active && playing}

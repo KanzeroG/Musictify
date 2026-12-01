@@ -406,6 +406,8 @@ impl Worker {
         }
         self.player = Some(player);
         self.listened = Duration::ZERO;
+        // Idle time (and time spent opening the file) before playback starts is not listening time.
+        self.last_tick = Instant::now();
         self.status = if play { PlaybackStatus::Playing } else { PlaybackStatus::Paused };
         (self.emit)(EngineEvent::TrackStarted { track_id: item.track_id });
     }

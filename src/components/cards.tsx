@@ -30,7 +30,7 @@ export function MediaCard({ title, subtitle, artworkId, mosaic, round, icon, onO
     <div
       role="link"
       tabIndex={0}
-      className="group rounded-md p-3 transition-colors hover:bg-hover focus-visible:bg-hover"
+      className="card-in group rounded-md p-3 transition-colors hover:bg-hover focus-visible:bg-hover"
       onClick={onOpen}
       onKeyDown={(e) => e.key === "Enter" && onOpen()}
       onContextMenu={onContextMenu}
@@ -41,7 +41,7 @@ export function MediaCard({ title, subtitle, artworkId, mosaic, round, icon, onO
           mosaic={mosaic}
           alt=""
           icon={icon}
-          className="aspect-square w-full shadow-lg shadow-black/40"
+          className="card-art aspect-square w-full shadow-lg shadow-black/40"
           rounded={round ? "rounded-full" : "rounded-md"}
         />
         {(getTrackIds || onPlay) && (
@@ -152,7 +152,10 @@ export function CollectionHeader({
   // and long ones shrink instead of overflowing.
   const fontSize = title.length > 40 ? "clamp(1.75rem, 4.5cqi, 3rem)" : title.length > 18 ? "clamp(2rem, 6cqi, 4rem)" : "clamp(2.25rem, 8.5cqi, 5.5rem)";
   return (
-    <header className="@container relative px-6 pb-6 pt-16" style={{ background: `linear-gradient(to bottom, ${color}, color-mix(in srgb, ${color} 45%, var(--mt-surface)))` }}>
+    <header
+      className="tint @container relative px-6 pb-6 pt-16"
+      style={{ "--mt-tint": color, background: "linear-gradient(to bottom, var(--mt-tint), color-mix(in srgb, var(--mt-tint) 45%, var(--mt-surface)))" } as React.CSSProperties}
+    >
       <div className="flex items-end gap-6">
         <button
           type="button"
@@ -172,7 +175,7 @@ export function CollectionHeader({
         </button>
         <div className="min-w-0 pb-1">
           <div className="text-sm font-medium text-white/90">{type}</div>
-          <h1 className="my-2 line-clamp-2 font-display font-black leading-[1.05] tracking-tight text-white [overflow-wrap:anywhere]" style={{ fontSize }} title={title}>
+          <h1 className="my-2 line-clamp-2 pb-[0.12em] font-display font-black leading-[1.05] tracking-tight text-white [overflow-wrap:anywhere]" style={{ fontSize }} title={title}>
             {title}
           </h1>
           {description && <p className="mb-2 line-clamp-2 text-sm text-white/70">{description}</p>}

@@ -1,6 +1,7 @@
-import { Heart, MoreHorizontal, X } from "lucide-react";
+import { MoreHorizontal, X } from "lucide-react";
 import { useRef } from "react";
 import { useArtworkColor } from "@/components/cards";
+import { CoverArt, LikeIcon } from "@/components/motion";
 import { Artwork, cx, IconButton, ResizeHandle } from "@/components/ui";
 import { LyricsView, useLyrics } from "@/features/lyrics";
 import { trackMenu } from "@/features/trackActions";
@@ -23,7 +24,11 @@ export function RightPanel() {
   // Like other desktop players, the Now Playing panel only takes space once something is loaded.
   if (!panel || (panel === "nowPlaying" && !hasTrack)) return null;
   return (
-    <aside aria-label={panel === "queue" ? "Queue" : "Now playing"} className="relative flex h-full shrink-0 flex-col overflow-hidden rounded-[var(--radius-panel)] bg-surface" style={{ width }}>
+    <aside aria-label={panel === "queue" ? "Queue" : "Now playing"} className={cx(
+        "panel-in relative flex h-full shrink-0 flex-col overflow-hidden rounded-[var(--radius-panel)] bg-surface",
+        // Narrow windows: the queue floats over the page and Now Playing gives its space back.
+        panel === "queue" ? "max-[1000px]:absolute max-[1000px]:right-2 max-[1000px]:z-40 max-[1000px]:shadow-2xl max-[1000px]:shadow-black/60" : "max-[1000px]:hidden",
+      )} style={{ width }}>
       <ResizeHandle
         side="left"
         label="Resize panel"
@@ -35,7 +40,9 @@ export function RightPanel() {
           } else useUi.setState({ rightPanelWidth: w });
         }}
       />
-      {panel === "queue" ? <QueuePanel /> : <NowPlayingPanel />}
+      <div key={panel} className="fade-only flex min-h-0 flex-1 flex-col">
+        {panel === "queue" ? <QueuePanel /> : <NowPlayingPanel />}
+      </div>
     </aside>
   );
 }
@@ -74,9 +81,9 @@ function NowPlayingPanel() {
     <>
       <PanelHeader title={track.albumTitle ?? track.title} onClose={() => toggle("nowPlaying")} />
       <div className="scroll-area flex-1 px-4 pb-4">
-        <Artwork id={track.artworkId} alt={track.title} className="aspect-square w-full shadow-xl shadow-black/40" rounded="rounded-lg" />
+        <CoverArt id={track.artworkId} alt={track.title} className="aspect-square w-full shadow-xl shadow-black/40" rounded="rounded-lg" />
         <div className="mt-4 flex items-start gap-2">
-          <div className="min-w-0 flex-1">
+          <div key={track.id} className="min-w-0 flex-1 animate-in">
             <button type="button" className="block max-w-full truncate text-2xl font-bold hover:underline" onClick={() => track.albumId && navigate({ name: "album", id: track.albumId })}>
               {track.title}
             </button>
@@ -85,7 +92,7 @@ function NowPlayingPanel() {
             </button>
           </div>
           <IconButton label={track.liked ? "Remove from Liked Songs" : "Save to Liked Songs"} onClick={() => toggleLike(track)} className={track.liked ? "!text-accent" : ""}>
-            <Heart size={20} fill={track.liked ? "currentColor" : "none"} />
+            <LikeIcon key={track.id} liked={track.liked} size={20} />
           </IconButton>
           <IconButton label="More options" onClick={(e) => useUi.getState().openMenu({ x: e.clientX, y: e.clientY, items: trackMenu({ tracks: [track] }) })}>
             <MoreHorizontal size={20} />
@@ -93,7 +100,7 @@ function NowPlayingPanel() {
         </div>
 
         {lyrics.data && (
-          <section className="mt-6 overflow-hidden rounded-lg p-4" style={{ background: color }}>
+          <section className="mt-6 overflow-hidden rounded-lg p-4 transition-[background-color] duration-700" style={{ backgroundColor: color }}>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-bold text-white">Lyrics</h3>
               <button type="button" className="text-sm font-bold text-white/80 hover:text-white hover:underline" onClick={() => navigate({ name: "lyrics" })}>

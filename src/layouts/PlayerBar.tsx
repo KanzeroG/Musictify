@@ -1,6 +1,5 @@
 import {
   Check,
-  Heart,
   ListMusic,
   Maximize2,
   MicVocal,
@@ -18,7 +17,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Artwork, cx, IconButton, PauseGlyph, PlayGlyph, Slider } from "@/components/ui";
+import { CoverArt, LikeIcon, PlayPauseGlyph } from "@/components/motion";
+import { cx, IconButton, Slider } from "@/components/ui";
 import { trackMenu } from "@/features/trackActions";
 import { api, errorMessage } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
@@ -52,9 +52,9 @@ function NowPlayingInfo() {
       }}
     >
       <button type="button" aria-label="Show Now Playing" onClick={() => toggleRightPanel("nowPlaying")}>
-        <Artwork id={track.artworkId} className="h-14 w-14" rounded="rounded" />
+        <CoverArt id={track.artworkId} className="h-14 w-14" />
       </button>
-      <div className="min-w-0">
+      <div key={track.id} className="min-w-0 animate-in">
         <button
           type="button"
           className="block max-w-full truncate text-sm font-medium text-fg hover:underline"
@@ -68,7 +68,7 @@ function NowPlayingInfo() {
         </button>
       </div>
       <IconButton label={track.liked ? "Remove from Liked Songs" : "Save to Liked Songs"} size="sm" onClick={() => toggleLike(track)} className={track.liked ? "!text-accent" : ""}>
-        <Heart size={16} fill={track.liked ? "currentColor" : "none"} />
+        <LikeIcon key={track.id} liked={track.liked} size={16} />
       </IconButton>
     </div>
   );
@@ -96,7 +96,7 @@ function Transport() {
           disabled={disabled}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-fg text-canvas transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
         >
-          {playing ? <PauseGlyph size={16} /> : <PlayGlyph size={16} />}
+          <PlayPauseGlyph playing={playing} size={16} />
         </button>
         <IconButton label="Next" onClick={next} disabled={disabled}>
           <SkipForward size={20} fill="currentColor" />
@@ -240,7 +240,7 @@ function DeviceButton() {
         <MonitorSpeaker size={18} />
       </IconButton>
       {open && (
-        <div role="menu" className="absolute bottom-11 right-0 z-50 w-72 rounded-lg bg-elevated p-1 shadow-xl shadow-black/50 animate-in">
+        <div role="menu" className="absolute bottom-11 right-0 z-50 w-72 rounded-lg bg-elevated p-1 shadow-xl shadow-black/50 menu-in origin-bottom-right">
           <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Audio output</div>
           <DeviceRow label="System default" selected={current == null} onClick={() => choose(null)} />
           {devices === null && <div className="px-3 py-2 text-sm text-muted">Loading devices…</div>}

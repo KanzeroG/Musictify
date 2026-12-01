@@ -76,7 +76,8 @@ export function LyricsView({ lyrics, size = "lg", maxLines }: { lyrics: Lyrics; 
             data-line={idx}
             onClick={() => seek(l.timeMs)}
             className={cx(
-              "block w-full text-left transition-colors duration-300",
+              "block w-full origin-left text-left transition-[color,scale] duration-300 ease-out",
+              size === "lg" && (state === "active" ? "scale-100" : "scale-[0.96]"),
               // Lyrics sit on an artwork-coloured background, so colours are fixed white/black.
               state === "active" && "text-white",
               state === "past" && "text-white/60 hover:text-white/90",
