@@ -51,7 +51,7 @@ export function TitleBar() {
       if (e.target === e.currentTarget) appWindow.toggleMaximize();
     }}>
       <div data-tauri-drag-region className="flex w-[calc(var(--sidebar-w)-8px)] min-w-[56px] items-center gap-2">
-        <img src="/musictify.svg" alt="Musictify" width={28} height={28} className="pointer-events-none" draggable={false} />
+        <img src="/musictify.webp" alt="Musictify" width={28} height={28} className="pointer-events-none" draggable={false} />
         <span data-tauri-drag-region className="hidden text-[15px] font-bold tracking-tight lg:inline">
           Musictify
         </span>

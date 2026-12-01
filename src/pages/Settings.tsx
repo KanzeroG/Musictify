@@ -344,7 +344,7 @@ function AboutSection() {
   return (
     <Section id="about" title="About Musictify">
       <div className="flex items-center gap-4">
-        <img src="/musictify.svg" alt="" width={56} height={56} />
+        <img src="/musictify.webp" alt="" width={56} height={56} />
         <div>
           <div className="text-lg font-bold">Musictify 0.1.0</div>
           <div className="text-sm text-muted">Your Music. Your Cloud. Your Rules.</div>
