@@ -26,6 +26,12 @@ pub struct Track {
     pub last_played_at: Option<i64>,
     pub added_at: i64,
     pub playable: bool,
+    /// The audio exists in the user's cloud storage.
+    pub in_cloud: bool,
+    /// A local audio file exists (user file, offline download or cached copy).
+    pub local_file: bool,
+    /// "offline" or "cache" when a local copy of cloud audio exists.
+    pub download: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]

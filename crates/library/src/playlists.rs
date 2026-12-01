@@ -139,6 +139,7 @@ impl Library {
 
     pub fn delete_playlist(&self, id: &str) -> Result<()> {
         self.conn().execute("DELETE FROM playlists WHERE id = ?1", [id])?;
+        self.tombstone("playlist", id)?;
         Ok(())
     }
 

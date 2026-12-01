@@ -11,11 +11,13 @@ use crate::{
 pub(crate) const TRACK_SELECT: &str = "
 SELECT t.id, t.path, t.title, t.artist_id, ar.name, t.album_id, al.title, t.track_no, t.disc_no, t.year, t.genre,
        t.duration_ms, t.bitrate_kbps, t.sample_rate, t.codec, COALESCE(t.artwork_id, al.artwork_id),
-       (fav.entity_id IS NOT NULL), t.play_count, t.last_played_at, t.added_at, t.playable
+       (fav.entity_id IS NOT NULL), t.play_count, t.last_played_at, t.added_at, t.playable,
+       (t.cloud_audio_key IS NOT NULL), (t.path NOT LIKE 'cloud://%' OR dl.track_id IS NOT NULL), dl.kind
 FROM tracks t
 JOIN artists ar ON ar.id = t.artist_id
 LEFT JOIN albums al ON al.id = t.album_id
-LEFT JOIN favorites fav ON fav.entity_type = 'track' AND fav.entity_id = t.id";
+LEFT JOIN favorites fav ON fav.entity_type = 'track' AND fav.entity_id = t.id
+LEFT JOIN downloads dl ON dl.track_id = t.id";
 
 pub(crate) fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
     Ok(Track {
@@ -40,6 +42,9 @@ pub(crate) fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
         last_played_at: r.get(18)?,
         added_at: r.get(19)?,
         playable: r.get(20)?,
+        in_cloud: r.get(21)?,
+        local_file: r.get(22)?,
+        download: r.get(23)?,
     })
 }
 
@@ -311,6 +316,10 @@ impl Library {
             )?;
         } else {
             conn.execute("DELETE FROM favorites WHERE entity_type = ?1 AND entity_id = ?2", params![entity_type, id])?;
+            drop(conn);
+            if entity_type == "track" {
+                self.tombstone("favorite", &format!("track:{id}"))?;
+            }
         }
         Ok(())
     }

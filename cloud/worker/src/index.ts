@@ -8,7 +8,8 @@ import { R2Backend } from "./storage";
 import { pull, push } from "./sync";
 import { Env, errorResponse, HttpError, json } from "./util";
 
-export const API_VERSION = 1;
+// Note: the main module must only export handlers; workerd treats named exports as entrypoints.
+const API_VERSION = 1;
 
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);

@@ -1,0 +1,20 @@
+[package]
+name = "musictify-cloud"
+description = "Musictify Cloud Mode client: API client, upload/download, sync and the ingestion job queue."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+musictify-library = { path = "../library" }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "http2"] }
+keyring = "4"
+sha2 = "0.11"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
