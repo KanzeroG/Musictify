@@ -4,9 +4,6 @@ Musictify works fully without any cloud. Cloud Mode lets your library live in **
 account so other devices (including the future Android app) can stream it without your PC being on.
 Nothing here is run or paid for by the Musictify project.
 
-> **Desktop status:** the Cloud API below is implemented and tested. The desktop app's Cloud Mode
-> screens are in progress (see ROADMAP.md); until then you can deploy and verify the API.
-
 ## Costs
 
 Cloudflare's free tiers cover typical personal libraries, but check current pricing before you deploy:
@@ -85,9 +82,16 @@ Expected: `{"ok":true,"service":"musictify-api","apiVersion":1}`.
 
 ## 6. Connect Musictify
 
-In Musictify: **Settings → Cloud → Connect**, enter the API URL and your passphrase. The device receives
+In Musictify: **Settings → Cloud**, enter the API URL, click **Test connection**, then your passphrase and a device name, and **Connect**. The device receives
 its own token (stored in Windows Credential Manager); the passphrase is not stored. Manage or revoke
 devices from **Settings → Cloud → Devices**.
+
+## Using Cloud Mode
+
+- **Upload:** *Settings → Cloud → Upload all*, enable *Upload new imports automatically*, or right-click songs → *Upload to cloud*. Progress, retries and cancellation are in **Transfers** (click the cloud indicator in the title bar). Your local files are never moved or deleted.
+- **Other devices:** connect them to the same API URL; the library, playlists, likes and play history sync automatically every few minutes (or *Sync now*). Songs that exist only in the cloud show a cloud icon and stream when played.
+- **Offline:** right-click → *Download for offline*. Downloads are listed under **Downloads** and are never removed automatically. Streamed songs go into a separate cache with a size limit (oldest-played removed first).
+- **Deleting:** *Remove from library* only affects this device. *Delete from cloud* removes the audio for all devices (unreferenced objects are cleaned up after a 24-hour grace period via `POST /v1/maintenance/orphans?apply=true`).
 
 ## Local development
 

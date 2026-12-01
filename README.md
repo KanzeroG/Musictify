@@ -9,9 +9,9 @@ No ads. No account. No telemetry. Your library stays on your device, or in a clo
 
 ---
 
-> **Status: early development (v0.1.0, unreleased).** The local player works end to end. Cloud Mode's
-> server side (the self-hosted Cloud API) is implemented and tested; the desktop side of Cloud Mode is in
-> progress. See [ROADMAP.md](ROADMAP.md) for an exact, honest feature checklist.
+> **Status: early development (v0.1.0, unreleased).** The local player and optional Cloud Mode work end to
+> end. Windows-specific integrations are implemented but still need verification on Windows hardware.
+> See [ROADMAP.md](ROADMAP.md) for an exact, honest feature checklist.
 
 ## What works today
 
@@ -28,9 +28,11 @@ No ads. No account. No telemetry. Your library stays on your device, or in a clo
   history-based mixes, light/dark themes and custom accent colors.
 - **Windows integration:** custom title bar, system tray, minimize-to-tray, single instance,
   OS media controls / media keys (SMTC), NSIS/MSI bundling.
-- **Self-hosted Cloud API** ([`cloud/worker`](cloud/worker)) for Cloudflare Workers + D1 + R2: device
-  pairing, revocable tokens, deduplicated multipart uploads with quotas, HTTP Range streaming, signed URLs
-  and cross-device sync. Each user deploys it to **their own** account.
+- **Optional Cloud Mode (Bring Your Own Storage):** a self-hosted Cloud API ([`cloud/worker`](cloud/worker))
+  for Cloudflare Workers + D1 + R2 that each user deploys to **their own** account. The desktop app pairs
+  with it through a setup wizard, uploads your library in the background (resumable, deduplicated, quota-aware),
+  syncs playlists/likes/history across devices, streams cloud-only songs through a local cache, and keeps
+  explicit offline downloads. Device tokens live in Windows Credential Manager.
 
 ## Principles
 

@@ -1,5 +1,8 @@
 // The track context menu, shared by every track list, the player bar and Now Playing.
 import {
+  ArrowDownCircle,
+  CloudOff,
+  CloudUpload,
   Disc3,
   FileText,
   FolderOpen,
@@ -19,6 +22,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useDialogs } from "@/components/overlays";
 import { api, errorMessage } from "@/lib/api";
 import type { Track } from "@/lib/types";
+import { useCloud } from "@/stores/cloud";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { toast, useUi, type MenuItem } from "@/stores/ui";
@@ -126,6 +130,52 @@ export function trackMenu({ tracks, context, playlist }: TrackMenuContext): Menu
       icon: FolderOpen,
       onSelect: () => api.revealTrack(single.id).catch((e) => toast(errorMessage(e), "error")),
     });
+  }
+  if (useCloud.getState().status?.connected) {
+    items.push({ label: "", separator: true });
+    const uploadable = tracks.filter((t) => !t.inCloud && t.localFile && !t.path.startsWith("cloud://"));
+    const downloadable = tracks.filter((t) => t.inCloud && t.download !== "offline");
+    const downloaded = tracks.filter((t) => t.download);
+    if (uploadable.length)
+      items.push({
+        label: uploadable.length === 1 ? "Upload to cloud" : `Upload ${uploadable.length} songs to cloud`,
+        icon: CloudUpload,
+        onSelect: async () => toast(`Queued ${await api.cloudUpload(uploadable.map((t) => t.id))} uploads`),
+      });
+    if (downloadable.length)
+      items.push({
+        label: downloadable.length === 1 ? "Download for offline" : `Download ${downloadable.length} songs`,
+        icon: ArrowDownCircle,
+        onSelect: async () => toast(`Downloading ${await api.cloudDownload(downloadable.map((t) => t.id))} songs`),
+      });
+    if (downloaded.length)
+      items.push({
+        label: downloaded.length === 1 ? "Remove download" : `Remove ${downloaded.length} downloads`,
+        icon: X,
+        onSelect: async () => {
+          for (const t of downloaded) await api.cloudRemoveDownload(t.id);
+          toast("Download removed");
+        },
+      });
+    const inCloud = tracks.filter((t) => t.inCloud);
+    if (inCloud.length)
+      items.push({
+        label: inCloud.length === 1 ? "Delete from cloud" : `Delete ${inCloud.length} songs from cloud`,
+        icon: CloudOff,
+        danger: true,
+        onSelect: () =>
+          useDialogs.getState().open({
+            kind: "confirm",
+            title: "Delete from your cloud?",
+            message: `The audio will be removed from your cloud storage for all of your devices. Local files on this PC are kept.`,
+            confirmLabel: "Delete from cloud",
+            danger: true,
+            onConfirm: async () => {
+              for (const t of inCloud) await api.cloudDelete(t.id);
+              toast("Deleted from cloud");
+            },
+          }),
+      });
   }
   items.push({ label: "", separator: true });
   items.push({

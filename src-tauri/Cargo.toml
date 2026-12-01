@@ -17,6 +17,7 @@ tauri-build = { version = "2.8", features = [] }
 [dependencies]
 musictify-audio = { path = "../crates/audio-engine" }
 musictify-library = { path = "../crates/library" }
+musictify-cloud = { path = "../crates/cloud" }
 tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-opener = "2.7"

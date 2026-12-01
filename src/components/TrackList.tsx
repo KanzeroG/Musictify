@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Clock3, Heart, MoreHorizontal } from "lucide-react";
+import { ArrowDownCircle, Clock3, Cloud, Heart, MoreHorizontal } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { trackMenu } from "@/features/trackActions";
 import { formatDuration, formatRelative } from "@/lib/format";
@@ -345,6 +345,16 @@ const TrackRow = memo(function TrackRow(p: RowProps) {
             {t.title}
           </div>
           <div className="truncate text-sm text-muted">
+            {t.download === "offline" && (
+              <span className="mr-1 inline-flex align-[-2px] text-accent" title="Downloaded for offline playback" aria-label="Downloaded">
+                <ArrowDownCircle size={14} fill="currentColor" className="[&>path]:stroke-surface" />
+              </span>
+            )}
+            {t.inCloud && !t.localFile && (
+              <span className="mr-1 inline-flex align-[-2px] text-muted" title="Stored in your cloud — streams when played" aria-label="In cloud">
+                <Cloud size={14} />
+              </span>
+            )}
             {!t.playable && (
               <span className="mr-1.5 rounded-sm bg-surface-2 px-1 text-[10px] font-bold uppercase text-muted" title="This format can't be played yet">
                 Unsupported

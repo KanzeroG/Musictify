@@ -39,7 +39,7 @@ export function StatsPage() {
             role="tab"
             aria-selected={range === k}
             onClick={() => setRange(k)}
-            className={cx("h-8 rounded-full px-3 text-sm transition-colors", range === k ? "bg-fg text-base" : "bg-surface-2 text-fg hover:bg-hover")}
+            className={cx("h-8 rounded-full px-3 text-sm transition-colors", range === k ? "bg-fg text-canvas" : "bg-surface-2 text-fg hover:bg-hover")}
           >
             {RANGES[k].label}
           </button>

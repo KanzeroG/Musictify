@@ -32,7 +32,7 @@ export function LibraryPage({ tab = "songs" }: { tab?: LibraryTab }) {
             role="tab"
             aria-selected={tab === t}
             onClick={() => navigate({ name: "library", tab: t }, { replace: true })}
-            className={cx("h-8 rounded-full px-3 text-sm capitalize transition-colors", tab === t ? "bg-fg text-base" : "bg-surface-2 text-fg hover:bg-hover")}
+            className={cx("h-8 rounded-full px-3 text-sm capitalize transition-colors", tab === t ? "bg-fg text-canvas" : "bg-surface-2 text-fg hover:bg-hover")}
           >
             {t}
           </button>

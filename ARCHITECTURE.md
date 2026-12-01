@@ -59,7 +59,7 @@ reuse by a future Android client (models, queue logic and sync protocol are plat
 
 **Local Mode (default, implemented).** Everything runs on the device; no network requests are made.
 
-**Cloud Mode (API implemented; desktop integration in progress).**
+**Cloud Mode (optional, implemented).**
 - The desktop *ingestion engine* (Rust) imports, fingerprints and optionally converts audio (FFmpeg, lossless
   targets only — no lossy-to-lossy re-encoding), then uploads via resumable multipart to the user's Cloud API.
 - Objects are content-addressed (`audio/<sha256>.<ext>`), so identical files upload once across devices.
@@ -86,10 +86,16 @@ reuse by a future Android client (models, queue logic and sync protocol are plat
 
 ## Data model (local SQLite, migration 0001)
 
-`artists`, `albums`, `tracks`, `artwork`, `music_folders`, `favorites` (tracks/albums/artists),
-`playlists`, `playlist_folders`, `playlist_tracks`, `play_history`, `excluded_paths`, `settings`,
-and the `tracks_fts` FTS5 index. Cloud-sync columns, ingestion jobs, downloads and cache tables are planned
-for the next migration (see ROADMAP).
+Migration 0001: `artists`, `albums`, `tracks`, `artwork`, `music_folders`, `favorites`
+(tracks/albums/artists), `playlists`, `playlist_folders`, `playlist_tracks`, `play_history`, `excluded_paths`,
+`settings`, and the `tracks_fts` FTS5 index.
+
+Migration 0002 (Cloud Mode): cloud object keys and content hash on `tracks` (cloud-only tracks use the pseudo-path
+`cloud://<key>`), `downloads` (offline vs. cache, LRU by last access), `jobs` (persistent queue with retry/backoff),
+`sync_tombstones`, and a `remote` flag on `play_history` so synced plays are not echoed back.
+
+The desktop side of Cloud Mode lives in `crates/cloud` (API client, keyring secrets, job workers, sync), and the
+audio engine resolves cloud-only queue entries to a cached file through a resolver hook right before decoding.
 
 ## Performance notes
 

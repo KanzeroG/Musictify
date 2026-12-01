@@ -1,8 +1,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ChevronLeft, ChevronRight, HardDrive, Home, Loader2, Minus, Search, Settings, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, CloudOff, HardDrive, Home, Loader2, Minus, Search, Settings, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cx, IconButton, Tooltip } from "@/components/ui";
 import { api } from "@/lib/api";
+import { activeJobs, useCloud } from "@/stores/cloud";
 import { useLibrary } from "@/stores/library";
 import { useUi } from "@/stores/ui";
 
@@ -107,13 +108,7 @@ export function TitleBar() {
             </button>
           </Tooltip>
         )}
-        {/* Storage indicator: honest about the current mode until cloud sync exists. */}
-        <Tooltip label="Local library — stored only on this device. Cloud sync is not configured." side="bottom">
-          <span className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted">
-            <HardDrive size={15} />
-            <span className="hidden xl:inline">Local</span>
-          </span>
-        </Tooltip>
+        <CloudIndicator />
         <IconButton label="Settings" tooltipSide="bottom" onClick={() => navigate({ name: "settings" })} active={route.name === "settings"}>
           <Settings size={18} />
         </IconButton>
@@ -154,5 +149,37 @@ function RestoreIcon() {
       <rect x="1" y="3.5" width="8.5" height="8.5" rx="1" />
       <path d="M3.5 3.5V2a1 1 0 0 1 1-1H11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H9.5" />
     </svg>
+  );
+}
+
+/** Local / Cloud mode indicator with transfer activity. */
+function CloudIndicator() {
+  const status = useCloud((s) => s.status);
+  const active = useCloud((s) => activeJobs(s.jobs).length);
+  const syncing = useCloud((s) => s.syncing);
+  const navigate = useUi((s) => s.navigate);
+  const connected = !!status?.connected;
+  const label = !status
+    ? "Loading…"
+    : !connected
+      ? status.url
+        ? "Cloud configured but this device has no token — reconnect in Settings → Cloud."
+        : "Local Mode — your library is stored only on this device. Click to set up Cloud Mode."
+      : active
+        ? `Cloud Mode — ${active} transfer${active === 1 ? "" : "s"} in progress`
+        : `Cloud Mode — ${status.lastSyncAt ? `synced ${new Date(status.lastSyncAt).toLocaleTimeString()}` : "connected"}`;
+  const Icon = !connected ? (status?.url ? CloudOff : HardDrive) : active || syncing ? Loader2 : Cloud;
+  return (
+    <Tooltip label={label} side="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => navigate(connected ? { name: "transfers" } : { name: "settings", section: "cloud" })}
+        className={cx("flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium hover:bg-hover", connected ? "text-accent" : "text-muted hover:text-fg")}
+      >
+        <Icon size={15} className={active || syncing ? "animate-spin" : ""} />
+        <span className="hidden xl:inline">{connected ? (active ? `${active}` : "Cloud") : "Local"}</span>
+      </button>
+    </Tooltip>
   );
 }

@@ -7,6 +7,7 @@
 //! * an `artwork://` protocol serving cached cover art by content hash only,
 //! * system tray, OS media controls and playback-session persistence.
 
+mod cloud_commands;
 mod commands;
 mod error;
 mod media;
@@ -16,7 +17,8 @@ mod tray;
 
 use std::sync::Arc;
 
-use musictify_audio::{AudioEngine, EngineEvent};
+use musictify_audio::{AudioEngine, EngineEvent, QueueItem};
+use musictify_cloud::{CloudEvent, CloudPaths, CloudService, KeyringStore};
 use musictify_library::Library;
 use tauri::{Emitter, Manager, RunEvent};
 
@@ -49,13 +51,32 @@ pub fn run() {
             let volume: f32 = library.setting("player.volume")?.unwrap_or(0.7);
             let device: Option<String> = library.setting("player.outputDevice")?.flatten();
 
+            let cloud_handle = app.handle().clone();
+            let cloud = CloudService::new(
+                library.clone(),
+                Arc::new(KeyringStore),
+                CloudPaths {
+                    downloads: paths.downloads.clone(),
+                    cache: paths.cache.join("audio"),
+                    temp: paths.cache.join("tmp"),
+                },
+                move |event| on_cloud_event(&cloud_handle, event),
+            );
+            cloud.start_workers(2);
+
+            // Cloud-only tracks are fetched into the cache right before they are decoded.
+            let resolver_cloud = cloud.clone();
+            let resolver: musictify_audio::Resolver = Arc::new(move |item: &QueueItem| {
+                resolver_cloud.ensure_local(&item.track_id, &item.path.to_string_lossy())
+            });
+
             let handle = app.handle().clone();
             let lib_for_events = library.clone();
-            let engine = Arc::new(AudioEngine::spawn(volume, device, move |event| {
+            let engine = Arc::new(AudioEngine::spawn_with_resolver(volume, device, Some(resolver), move |event| {
                 on_engine_event(&handle, &lib_for_events, event);
             }));
 
-            app.manage(AppState::new(library, engine, paths));
+            app.manage(AppState::new(library, engine, cloud, paths));
             tray::create(app.handle())?;
             media::init(app.handle());
             session::restore(app.handle());
@@ -85,11 +106,24 @@ pub fn run() {
     });
 }
 
+fn on_cloud_event(app: &tauri::AppHandle, event: CloudEvent) {
+    if matches!(event, CloudEvent::LibraryChanged) {
+        let _ = app.emit("library://changed", ());
+    }
+    let _ = app.emit("cloud://event", &event);
+}
+
 fn on_engine_event(app: &tauri::AppHandle, library: &Arc<Library>, event: EngineEvent) {
     match &event {
         EngineEvent::State(s) => {
             if let Some(state) = app.try_state::<AppState>() {
                 state.session.lock().unwrap_or_else(|e| e.into_inner()).update_from(s);
+            }
+            if let Some(state) = app.try_state::<AppState>() {
+                // Prefetch the next few cloud-only songs so they start without a pause.
+                let upcoming: Vec<String> =
+                    s.up_next.iter().chain(&s.context_upcoming).take(3).map(|i| i.track_id.clone()).collect();
+                state.cloud.prefetch(&upcoming);
             }
             media::update_state(app, s);
             tray::update(app, s);

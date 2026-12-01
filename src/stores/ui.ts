@@ -13,6 +13,8 @@ export type Route =
   | { name: "mix"; id: string }
   | { name: "stats" }
   | { name: "lyrics" }
+  | { name: "transfers" }
+  | { name: "downloads" }
   | { name: "settings"; section?: string };
 
 export type LibraryTab = "songs" | "albums" | "artists" | "playlists";

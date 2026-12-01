@@ -42,10 +42,16 @@ A feature is only marked ✅ once it has been exercised by automated tests or in
 - ✅ Cloud API (Worker + D1 + R2): pairing, revocable devices, access tokens, quotas, deduplicated multipart
   uploads, Range streaming, signed URLs, LWW sync, orphan cleanup, remote-ingestion contract (8 workerd tests)
 - ✅ CLOUD_SETUP.md deployment guide (nothing is deployed by the project)
-- ⬜ Desktop: Cloud Mode settings + setup wizard, credentials in Windows Credential Manager
-- ⬜ Desktop ingestion job queue (persistent, retry, cancel, progress), FFmpeg lossless conversion
-- ⬜ Desktop upload, sync push/pull, cloud/local availability badges
-- ⬜ Offline downloads + LRU cache with configurable limit; downloaded-only mode
+- ✅ Desktop Cloud Mode: setup wizard (URL test → pairing), device list/revoke, disconnect — verified in the running app
+- ✅ Device token in the OS credential store (`keyring`; Windows Credential Manager on Windows, Secret Service verified on Linux)
+- ✅ Persistent background jobs: upload, offline download, cache prefetch; progress, cancel, retry with backoff (unit tests)
+- ✅ Resumable multipart upload, Range-resumable download, content-hash dedupe, sync push/pull with LWW
+  (two-device end-to-end test against `wrangler dev`; byte-identical streaming)
+- ✅ Playing cloud-only songs: streamed into an LRU cache before decoding; upcoming songs prefetched (verified in app)
+- ✅ Offline downloads (never auto-evicted) vs. cache with configurable limit; Downloads page; cloud/offline badges
+- 🟡 Optional FFmpeg conversion (WAV/AIFF → FLAC only, no lossy re-encoding) — implemented, not yet covered by a test
+- ⬜ Progressive streaming (start playback before the whole file is cached)
+- ⬜ "Downloaded only" offline mode toggle
 - ⬜ Additional storage backends behind the API (B2, COS, AWS S3, MinIO)
 
 ## Phase 5 — Advanced features

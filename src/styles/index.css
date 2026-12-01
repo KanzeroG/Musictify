@@ -5,7 +5,7 @@
  * `bg-surface`, `text-muted` and `text-accent`. The accent is set at runtime from settings.
  */
 @theme {
-  --color-base: var(--mt-base);
+  --color-canvas: var(--mt-base);
   --color-surface: var(--mt-surface);
   --color-surface-2: var(--mt-surface-2);
   --color-elevated: var(--mt-elevated);

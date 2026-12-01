@@ -9,6 +9,7 @@ import { formatBytes, formatRelative, plural } from "@/lib/format";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { DEFAULT_ACCENT, toast, useUi } from "@/stores/ui";
+import { CloudSection } from "./CloudSettings";
 import { addMusicFolder } from "./collections";
 
 const SECTIONS = [
@@ -17,6 +18,7 @@ const SECTIONS = [
   ["appearance", "Appearance"],
   ["general", "General"],
   ["storage", "Storage"],
+  ["cloud", "Cloud"],
   ["privacy", "Privacy"],
   ["shortcuts", "Keyboard shortcuts"],
   ["about", "About"],
@@ -44,6 +46,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <AppearanceSection />
       <GeneralSection />
       <StorageSection />
+      <CloudSection Section={Section} Row={Row} Toggle={Toggle} />
       <PrivacySection />
       <ShortcutsSection />
       <AboutSection />
@@ -82,7 +85,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       onClick={() => onChange(!checked)}
       className={cx("relative h-6 w-11 rounded-full transition-colors", checked ? "bg-accent" : "bg-subtle/60")}
     >
-      <span className={cx("absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform", checked ? "translate-x-6" : "translate-x-1")} />
+      <span className={cx("absolute left-0 top-1 h-4 w-4 rounded-full bg-white shadow transition-transform", checked ? "translate-x-6" : "translate-x-1")} />
     </button>
   );
 }
@@ -209,7 +212,7 @@ function AppearanceSection() {
       <Row title="Theme">
         <div className="flex gap-1 rounded-full bg-surface-2 p-1">
           {(["dark", "light"] as const).map((t) => (
-            <button key={t} type="button" aria-pressed={theme === t} onClick={() => setAppearance({ theme: t })} className={cx("rounded-full px-3 py-1 text-sm capitalize", theme === t ? "bg-fg text-base" : "text-muted hover:text-fg")}>
+            <button key={t} type="button" aria-pressed={theme === t} onClick={() => setAppearance({ theme: t })} className={cx("rounded-full px-3 py-1 text-sm capitalize", theme === t ? "bg-fg text-canvas" : "text-muted hover:text-fg")}>
               {t}
             </button>
           ))}
@@ -281,7 +284,7 @@ function PrivacySection() {
   return (
     <Section id="privacy" title="Privacy">
       <p className="text-sm text-muted">
-        Musictify has no accounts, no telemetry, no analytics and no ads. It makes no network requests: your library, playlists and listening history stay on this device.
+        Musictify has no accounts, no telemetry, no analytics and no ads. In Local Mode it makes no network requests at all. In Cloud Mode it talks only to the Cloud API you deployed in your own account.
       </p>
       <Row title="Listening history" description="Used for Recently Played, stats and mixes.">
         <Button

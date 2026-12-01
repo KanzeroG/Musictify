@@ -24,7 +24,27 @@ use crate::error::{CmdError, CmdResult};
 use crate::state::{AppPaths, AppState};
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    use crate::cloud_commands::*;
     tauri::generate_handler![
+        // cloud
+        cloud_status,
+        cloud_test_url,
+        cloud_connect,
+        cloud_disconnect,
+        cloud_info,
+        cloud_devices,
+        cloud_revoke_device,
+        cloud_update_settings,
+        cloud_upload,
+        cloud_upload_missing,
+        cloud_download,
+        cloud_remove_download,
+        cloud_delete,
+        cloud_jobs,
+        cloud_cancel_job,
+        cloud_retry_job,
+        cloud_clear_jobs,
+        cloud_sync_now,
         // library browsing
         library_counts,
         list_tracks,
@@ -353,6 +373,7 @@ where
     }
     state.scan_cancel.store(false, Ordering::SeqCst);
     let (l, cancel, running) = (state.library.clone(), state.scan_cancel.clone(), state.scan_running.clone());
+    let cloud = state.cloud.clone();
     std::thread::Builder::new()
         .name("musictify-scan".into())
         .spawn(move || {
@@ -363,6 +384,9 @@ where
             running.store(false, Ordering::SeqCst);
             match result {
                 Ok(report) => {
+                    if report.added > 0 {
+                        cloud.on_tracks_imported();
+                    }
                     let _ = app.emit("library://scan-finished", report);
                 }
                 Err(e) => {

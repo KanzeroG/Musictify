@@ -138,6 +138,8 @@ pub enum EngineError {
     Output(String),
     #[error("could not open file {path}: {source}")]
     Io { path: String, source: std::io::Error },
+    #[error("{0}")]
+    Unavailable(String),
     #[error("unsupported or corrupt audio file {path}: {reason}")]
     Decode { path: String, reason: String },
 }
@@ -148,8 +150,24 @@ pub struct AudioEngine {
     thread: Option<JoinHandle<()>>,
 }
 
+/// Maps a queue item to a local file right before it is decoded. Used for items that are not
+/// plain local files (e.g. cloud audio fetched into a cache). May block while fetching.
+pub type Resolver = std::sync::Arc<dyn Fn(&QueueItem) -> Result<std::path::PathBuf, String> + Send + Sync>;
+
 impl AudioEngine {
     pub fn spawn<F>(initial_volume: f32, output_device: Option<String>, on_event: F) -> Self
+    where
+        F: Fn(EngineEvent) + Send + 'static,
+    {
+        Self::spawn_with_resolver(initial_volume, output_device, None, on_event)
+    }
+
+    pub fn spawn_with_resolver<F>(
+        initial_volume: f32,
+        output_device: Option<String>,
+        resolver: Option<Resolver>,
+        on_event: F,
+    ) -> Self
     where
         F: Fn(EngineEvent) + Send + 'static,
     {
@@ -159,6 +177,7 @@ impl AudioEngine {
             .name("musictify-audio".into())
             .spawn(move || {
                 let mut worker = Worker::new(thread_tx, Box::new(on_event), initial_volume, output_device);
+                worker.resolver = resolver;
                 worker.run(rx);
             })
             .expect("failed to spawn audio thread");
@@ -212,6 +231,7 @@ pub fn open_source(path: &std::path::Path) -> Result<rodio::Decoder<BufReader<Fi
 struct Worker {
     self_tx: Sender<Command>,
     emit: Box<dyn Fn(EngineEvent) + Send>,
+    resolver: Option<Resolver>,
     sink: Option<MixerDeviceSink>,
     player: Option<Player>,
     queue: PlayQueue,
@@ -242,6 +262,7 @@ impl Worker {
         Self {
             self_tx,
             emit,
+            resolver: None,
             sink: None,
             player: None,
             queue: PlayQueue::new(),
@@ -327,7 +348,7 @@ impl Worker {
             self.status = PlaybackStatus::Stopped;
             return;
         }
-        let source = match open_source(&item.path) {
+        let source = match self.resolve(&item).and_then(|p| open_source(&p)) {
             Ok(s) => s,
             Err(e) => {
                 self.fail(e, Some(&item.track_id));
@@ -361,6 +382,13 @@ impl Worker {
         self.listened = Duration::ZERO;
         self.status = if play { PlaybackStatus::Playing } else { PlaybackStatus::Paused };
         (self.emit)(EngineEvent::TrackStarted { track_id: item.track_id });
+    }
+
+    fn resolve(&self, item: &QueueItem) -> Result<std::path::PathBuf, EngineError> {
+        match &self.resolver {
+            Some(r) => r(item).map_err(EngineError::Unavailable),
+            None => Ok(item.path.clone()),
+        }
     }
 
     fn fail(&self, e: EngineError, track_id: Option<&str>) {
@@ -695,7 +723,7 @@ impl Worker {
             if let (Some(total), Some(next)) = (self.duration, self.queue.peek_next().cloned()) {
                 let remaining = total.saturating_sub(player.get_pos());
                 if remaining <= PRELOAD_WINDOW {
-                    match open_source(&next.path) {
+                    match self.resolve(&next).and_then(|p| open_source(&p)) {
                         Ok(src) => {
                             let d = src.total_duration();
                             player.append(src);

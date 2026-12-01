@@ -22,6 +22,11 @@ export interface Track {
   lastPlayedAt: number | null;
   addedAt: number;
   playable: boolean;
+  /** Audio exists in the user's cloud. */
+  inCloud: boolean;
+  /** A local file exists (user file, offline download or cache). */
+  localFile: boolean;
+  download: "offline" | "cache" | null;
 }
 
 export interface AlbumSummary {
@@ -78,6 +83,7 @@ export type TrackSource =
   | { kind: "liked" }
   | { kind: "recentlyAdded" }
   | { kind: "recentlyPlayed" }
+  | { kind: "downloaded" }
   | { kind: "mostPlayed" }
   | { kind: "album"; id: string }
   | { kind: "artist"; id: string }
@@ -231,3 +237,69 @@ export type PlayerCommand =
   | { type: "jumpUpNext"; index: number }
   | { type: "jumpContext"; index: number }
   | { type: "refresh" };
+
+// ---- cloud ----
+
+export interface CloudSettings {
+  cacheLimitBytes: number;
+  autoUpload: boolean;
+  convertLossless: boolean;
+  ffmpegPath: string | null;
+}
+
+export interface CloudStatus {
+  connected: boolean;
+  url: string | null;
+  deviceId: string | null;
+  secureStorageError: string | null;
+  lastSyncAt: number | null;
+  offlineBytes: number;
+  cacheBytes: number;
+  settings: CloudSettings;
+}
+
+export interface CloudUsage {
+  usedBytes: number;
+  reservedBytes: number;
+  objectCount: number;
+  quotaBytes: number;
+}
+
+export interface CloudInfo {
+  apiVersion: number;
+  usage: CloudUsage;
+  features: { remoteIngest: boolean };
+}
+
+export interface CloudDevice {
+  id: string;
+  name: string;
+  platform: string;
+  created_at: number;
+  last_seen_at: number;
+  revoked_at: number | null;
+  current: boolean;
+}
+
+export type JobKind = "upload" | "download" | "cacheDownload";
+export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export interface Job {
+  id: number;
+  kind: JobKind;
+  trackId: string | null;
+  trackTitle: string | null;
+  status: JobStatus;
+  progress: number;
+  attempts: number;
+  error: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type CloudEvent =
+  | { type: "jobsChanged" }
+  | { type: "jobProgress"; id: number; progress: number }
+  | { type: "syncFinished"; pushed: number; pulled: number; error: string | null }
+  | { type: "statusChanged" }
+  | { type: "libraryChanged" };

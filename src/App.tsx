@@ -11,13 +11,14 @@ import { Sidebar } from "@/layouts/Sidebar";
 import { TitleBar } from "@/layouts/TitleBar";
 import { api, errorMessage } from "@/lib/api";
 import { ArtistPage } from "@/pages/Artist";
-import { AlbumPage, LikedPage, MixPage, PlaylistPage, RecentPage } from "@/pages/collections";
+import { AlbumPage, DownloadsPage, LikedPage, MixPage, PlaylistPage, RecentPage } from "@/pages/collections";
 import { HomePage } from "@/pages/Home";
 import { LibraryPage } from "@/pages/Library";
 import { LyricsPage } from "@/pages/Lyrics";
 import { SearchPage } from "@/pages/Search";
 import { SettingsPage } from "@/pages/Settings";
 import { StatsPage } from "@/pages/Stats";
+import { TransfersPage } from "@/pages/Transfers";
 import { usePlayer } from "@/stores/player";
 import { toast, useUi, type Route } from "@/stores/ui";
 
@@ -45,6 +46,10 @@ function Page({ route }: { route: Route }) {
       return <StatsPage />;
     case "lyrics":
       return <LyricsPage />;
+    case "transfers":
+      return <TransfersPage />;
+    case "downloads":
+      return <DownloadsPage />;
     case "settings":
       return <SettingsPage section={route.section} />;
   }
@@ -151,7 +156,7 @@ export function App() {
   }, [index, route]);
 
   return (
-    <div className="flex h-full flex-col bg-base" style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties} onContextMenu={(e) => e.preventDefault()}>
+    <div className="flex h-full flex-col bg-canvas" style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties} onContextMenu={(e) => e.preventDefault()}>
       <TitleBar />
       <div className="flex min-h-0 flex-1 gap-2 px-2">
         <Sidebar />

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startCloudEvents } from "./stores/cloud";
 import { startLibraryEvents } from "./stores/library";
 import { startPlayerEvents } from "./stores/player";
 import { loadUiSettings } from "./stores/ui";
@@ -14,7 +15,7 @@ async function boot() {
       <App />
     </StrictMode>,
   );
-  await Promise.all([startLibraryEvents(), startPlayerEvents()]);
+  await Promise.all([startLibraryEvents(), startPlayerEvents(), startCloudEvents()]);
 }
 
 boot();

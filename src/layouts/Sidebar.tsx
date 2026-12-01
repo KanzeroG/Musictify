@@ -30,6 +30,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { api, errorMessage } from "@/lib/api";
 import { plural } from "@/lib/format";
 import type { AlbumSummary, ArtistSummary, Playlist } from "@/lib/types";
+import { useCloud } from "@/stores/cloud";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { toast, useUi, type MenuItem, type Route } from "@/stores/ui";
@@ -72,6 +73,7 @@ export function Sidebar() {
   const counts = useLibrary((s) => s.counts);
   const version = useLibrary((s) => s.version);
   const favVersion = useLibrary((s) => s.favoritesVersion);
+  const cloudConnected = useCloud((s) => !!s.status?.connected || (s.status?.offlineBytes ?? 0) > 0);
 
   const albums = useAsync(() => (filter === "albums" ? api.albums() : Promise.resolve<AlbumSummary[]>([])), [filter, version, favVersion]);
   const artists = useAsync(() => (filter === "artists" ? api.artists() : Promise.resolve<ArtistSummary[]>([])), [filter, version, favVersion]);
@@ -117,6 +119,15 @@ export function Sidebar() {
           icon: <Clock3 size={22} />,
           route: { name: "recent" },
           sortKey: Number.MAX_SAFE_INTEGER - 1,
+        });
+      if (filter === null && cloudConnected && match("Downloads"))
+        out.push({
+          key: "downloads",
+          title: "Downloads",
+          subtitle: "Cloud songs saved on this PC",
+          icon: <Download size={22} />,
+          route: { name: "downloads" },
+          sortKey: Number.MAX_SAFE_INTEGER - 2,
         });
       if (filter === null && match("Listening stats"))
         out.push({
@@ -198,7 +209,7 @@ export function Sidebar() {
       return [...pinned, ...foldersRows, ...rest];
     }
     return out;
-  }, [filter, query, playlists, folders, openFolders, counts, albums.data, artists.data, likedAlbums.data, likedArtists.data, sort]);
+  }, [filter, query, playlists, folders, openFolders, counts, albums.data, artists.data, likedAlbums.data, likedArtists.data, sort, cloudConnected]);
 
   const width = sidebarCollapsed ? COLLAPSED_W : sidebarWidth;
 
@@ -264,7 +275,7 @@ export function Sidebar() {
                   onClick={() => setFilter(filter === f ? null : f)}
                   className={cx(
                     "h-8 shrink-0 rounded-full px-3 text-sm capitalize transition-colors",
-                    filter === f ? "bg-fg text-base" : "bg-surface-2 text-fg hover:bg-hover",
+                    filter === f ? "bg-fg text-canvas" : "bg-surface-2 text-fg hover:bg-hover",
                   )}
                 >
                   {f}

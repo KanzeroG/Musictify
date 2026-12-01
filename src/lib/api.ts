@@ -2,6 +2,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AlbumSummary,
+  CloudDevice,
+  CloudInfo,
+  CloudSettings,
+  CloudStatus,
+  Job,
   AppPaths,
   ArtistSummary,
   LibraryCounts,
@@ -97,6 +102,26 @@ export const api = {
   enqueue: (trackIds: string[], next: boolean) => invoke<number>("player_enqueue", { trackIds, next }),
   audioDevices: () => invoke<OutputDevice[]>("list_audio_devices"),
   setAudioDevice: (id: string | null) => invoke<void>("set_audio_device", { id }),
+
+  // cloud (optional Cloud Mode)
+  cloudStatus: () => invoke<CloudStatus>("cloud_status"),
+  cloudTestUrl: (url: string) => invoke<unknown>("cloud_test_url", { url }),
+  cloudConnect: (url: string, passphrase: string, deviceName: string) => invoke<CloudStatus>("cloud_connect", { url, passphrase, deviceName }),
+  cloudDisconnect: () => invoke<void>("cloud_disconnect"),
+  cloudInfo: () => invoke<CloudInfo>("cloud_info"),
+  cloudDevices: () => invoke<{ devices: CloudDevice[] }>("cloud_devices"),
+  cloudRevokeDevice: (id: string) => invoke<void>("cloud_revoke_device", { id }),
+  cloudUpdateSettings: (patch: Partial<CloudSettings>) => invoke<CloudSettings>("cloud_update_settings", { patch }),
+  cloudUpload: (trackIds: string[]) => invoke<number>("cloud_upload", { trackIds }),
+  cloudUploadMissing: () => invoke<number>("cloud_upload_missing"),
+  cloudDownload: (trackIds: string[]) => invoke<number>("cloud_download", { trackIds }),
+  cloudRemoveDownload: (trackId: string) => invoke<void>("cloud_remove_download", { trackId }),
+  cloudDelete: (trackId: string) => invoke<void>("cloud_delete", { trackId }),
+  cloudJobs: () => invoke<Job[]>("cloud_jobs"),
+  cloudCancelJob: (id: number) => invoke<void>("cloud_cancel_job", { id }),
+  cloudRetryJob: (id: number) => invoke<void>("cloud_retry_job", { id }),
+  cloudClearJobs: () => invoke<void>("cloud_clear_jobs"),
+  cloudSyncNow: () => invoke<[number, number]>("cloud_sync_now"),
 
   // settings
   settings: () => invoke<Record<string, unknown>>("get_settings"),

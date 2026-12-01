@@ -120,6 +120,10 @@ impl Library {
                 "fav.created_at DESC"
             }
             TrackSource::RecentlyAdded => "t.added_at DESC",
+            TrackSource::Downloaded => {
+                wheres.push("dl.kind = 'offline'".into());
+                "dl.created_at DESC"
+            }
             TrackSource::RecentlyPlayed => {
                 wheres.push("t.last_played_at IS NOT NULL".into());
                 "t.last_played_at DESC"

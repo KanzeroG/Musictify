@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Clock3, Heart, ListMusic, MoreHorizontal, Music2, Shuffle, Sparkles } from "lucide-react";
+import { ArrowDownCircle, Clock3, Heart, ListMusic, MoreHorizontal, Music2, Shuffle, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ActionBar, CollectionHeader } from "@/components/cards";
 import { TrackList, type TrackListProps } from "@/components/TrackList";
@@ -350,6 +350,30 @@ export function MixPage({ id }: { id: string }) {
           />
           <div className="px-6 pb-8">
             <TrackList tracks={tracks.data} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// ---- Downloads -----------------------------------------------------------------------------
+
+export function DownloadsPage() {
+  const version = useLibrary((s) => s.version);
+  const { data, loading } = useAsync(() => api.tracks({ source: { kind: "downloaded" } }), [version]);
+  return (
+    <>
+      <CollectionHeader type="Offline" title="Downloads" icon={<ArrowDownCircle size={72} />} meta={<span>{data ? summary(data) : ""}</span>} />
+      {loading && !data && <ListSkeleton />}
+      {data?.length === 0 && (
+        <EmptyState icon={<ArrowDownCircle size={48} />} title="No downloads yet" description="Right-click a cloud song and choose “Download for offline” to keep it on this PC." />
+      )}
+      {data && data.length > 0 && (
+        <>
+          <PlayControls tracks={data} />
+          <div className="px-6 pb-8">
+            <TrackList tracks={data} />
           </div>
         </>
       )}

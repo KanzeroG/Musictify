@@ -102,6 +102,8 @@ pub enum TrackSource {
     Liked,
     RecentlyAdded,
     RecentlyPlayed,
+    /// Cloud songs downloaded for offline playback.
+    Downloaded,
     MostPlayed,
     Album(String),
     Artist(String),

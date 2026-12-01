@@ -93,7 +93,7 @@ function Transport() {
           aria-label={playing ? "Pause" : "Play"}
           onClick={toggle}
           disabled={disabled}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-fg text-base transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-fg text-canvas transition-transform hover:scale-105 active:scale-95 disabled:opacity-50"
         >
           {playing ? <PauseGlyph size={16} /> : <PlayGlyph size={16} />}
         </button>
