@@ -8,6 +8,6 @@ pub mod queue;
 
 pub use engine::{
     list_output_devices, open_source, AudioEngine, Command, EngineError, EngineEvent, OutputDevice, PlaybackStatus,
-    PlayerState,
+    PlayerState, Resolver, SleepTimer, SleepTimerState,
 };
 pub use queue::{PlayQueue, QueueItem, RepeatMode};
