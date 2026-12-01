@@ -737,11 +737,7 @@ mod tests {
         assert_eq!(ev, ["c"], "least recently used cache entry goes first");
         assert!(l.cache_evictions(0, Some("a")).unwrap().iter().all(|e| e.track_id == "c"));
         l.record_download("b", DownloadKind::Cache, "b.mp3", 100).unwrap();
-        assert_eq!(
-            l.download("b").unwrap().unwrap().kind,
-            DownloadKind::Offline,
-            "offline never downgraded"
-        );
+        assert_eq!(l.download("b").unwrap().unwrap().kind, DownloadKind::Offline, "offline never downgraded");
     }
 
     #[test]
