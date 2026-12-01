@@ -6,5 +6,8 @@
 pub mod engine;
 pub mod queue;
 
-pub use engine::{list_output_devices, open_source, AudioEngine, Command, EngineError, EngineEvent, OutputDevice, PlaybackStatus, PlayerState};
+pub use engine::{
+    list_output_devices, open_source, AudioEngine, Command, EngineError, EngineEvent, OutputDevice, PlaybackStatus,
+    PlayerState,
+};
 pub use queue::{PlayQueue, QueueItem, RepeatMode};

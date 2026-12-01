@@ -1,6 +1,21 @@
 [package]
-name = "library"
-version = "0.1.0"
-edition = "2024"
+name = "musictify-library"
+description = "Musictify local library: SQLite storage, folder scanning, metadata, artwork, playlists and lyrics."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
 
 [dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+lofty = "0.25"
+walkdir = "2"
+blake3 = "1"
+uuid = { version = "1", features = ["v4"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

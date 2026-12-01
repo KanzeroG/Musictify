@@ -81,7 +81,12 @@ pub enum EngineEvent {
 #[derive(Debug)]
 pub enum Command {
     /// Replace the context and start playing `start` at `position_ms`.
-    Load { items: Vec<QueueItem>, start: usize, position_ms: u64, autoplay: bool },
+    Load {
+        items: Vec<QueueItem>,
+        start: usize,
+        position_ms: u64,
+        autoplay: bool,
+    },
     Play,
     Pause,
     TogglePlay,
@@ -97,7 +102,10 @@ pub enum Command {
     AddToQueue(Vec<QueueItem>),
     PlayNext(Vec<QueueItem>),
     RemoveUpNext(usize),
-    MoveUpNext { from: usize, to: usize },
+    MoveUpNext {
+        from: usize,
+        to: usize,
+    },
     ClearUpNext,
     JumpUpNext(usize),
     JumpContext(usize),
@@ -208,7 +216,12 @@ struct Worker {
 }
 
 impl Worker {
-    fn new(self_tx: Sender<Command>, emit: Box<dyn Fn(EngineEvent) + Send>, volume: f32, output_device: Option<String>) -> Self {
+    fn new(
+        self_tx: Sender<Command>,
+        emit: Box<dyn Fn(EngineEvent) + Send>,
+        volume: f32,
+        output_device: Option<String>,
+    ) -> Self {
         Self {
             self_tx,
             emit,
@@ -231,7 +244,11 @@ impl Worker {
     fn run(&mut self, rx: Receiver<Command>) {
         loop {
             // Poll quickly only while audio is playing; idle otherwise to keep CPU near zero.
-            let timeout = if self.status == PlaybackStatus::Playing { Duration::from_millis(50) } else { Duration::from_secs(3600) };
+            let timeout = if self.status == PlaybackStatus::Playing {
+                Duration::from_millis(50)
+            } else {
+                Duration::from_secs(3600)
+            };
             match rx.recv_timeout(timeout) {
                 Ok(Command::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
                 Ok(cmd) => self.handle(cmd),
@@ -334,7 +351,11 @@ impl Worker {
 
     fn effective_volume(&self) -> f32 {
         // Perceptual (roughly logarithmic) curve: linear sliders sound "all loud" otherwise.
-        if self.muted { 0.0 } else { self.volume * self.volume }
+        if self.muted {
+            0.0
+        } else {
+            self.volume * self.volume
+        }
     }
 
     fn position(&self) -> Duration {
@@ -643,9 +664,7 @@ impl Worker {
     }
 
     fn duration_ms(&self) -> Option<u64> {
-        self.duration
-            .map(|d| d.as_millis() as u64)
-            .or_else(|| self.queue.current().and_then(|c| c.duration_ms))
+        self.duration.map(|d| d.as_millis() as u64).or_else(|| self.queue.current().and_then(|c| c.duration_ms))
     }
 
     fn emit_state(&mut self) {

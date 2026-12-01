@@ -57,7 +57,11 @@ fn check_decode_and_seek(path: &Path) {
     let expected = (SECONDS / 2) * rate * channels;
     // Allow 100 ms of slack for encoder padding.
     let slack = rate * channels / 10;
-    assert!(remaining.abs_diff(expected) < slack, "{}: {remaining} samples after seek, expected ~{expected}", path.display());
+    assert!(
+        remaining.abs_diff(expected) < slack,
+        "{}: {remaining} samples after seek, expected ~{expected}",
+        path.display()
+    );
 }
 
 macro_rules! format_test {

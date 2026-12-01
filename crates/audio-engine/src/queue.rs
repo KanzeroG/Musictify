@@ -257,8 +257,7 @@ impl PlayQueue {
     pub fn remove_track(&mut self, track_id: &str) {
         self.up_next.retain(|i| i.track_id != track_id);
         let cur_ctx = self.cursor.map(|c| self.order[c]);
-        let kept: Vec<usize> =
-            (0..self.context.len()).filter(|&i| self.context[i].track_id != track_id).collect();
+        let kept: Vec<usize> = (0..self.context.len()).filter(|&i| self.context[i].track_id != track_id).collect();
         if kept.len() == self.context.len() {
             return;
         }
@@ -266,11 +265,10 @@ impl PlayQueue {
         let new_order: Vec<usize> = self.order.iter().filter_map(|&o| remap(o)).collect();
         self.cursor = cur_ctx.and_then(|c| {
             // If the cursor item was removed, fall back to the item before it in play order.
-            let before: Vec<usize> =
-                self.order.iter().take_while(|&&o| o != c).filter_map(|&o| remap(o)).collect();
-            remap(c).and_then(|n| new_order.iter().position(|&x| x == n)).or_else(|| {
-                before.last().and_then(|b| new_order.iter().position(|x| x == b))
-            })
+            let before: Vec<usize> = self.order.iter().take_while(|&&o| o != c).filter_map(|&o| remap(o)).collect();
+            remap(c)
+                .and_then(|n| new_order.iter().position(|&x| x == n))
+                .or_else(|| before.last().and_then(|b| new_order.iter().position(|x| x == b)))
         });
         self.context = kept.iter().map(|&k| self.context[k].clone()).collect();
         self.order = new_order;

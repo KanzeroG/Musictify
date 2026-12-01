@@ -55,10 +55,18 @@ fn plays_seeks_and_advances_gaplessly() {
     });
 
     engine.send(Command::Load { items, start: 0, position_ms: 0, autoplay: true });
-    assert!(wait_for(&rx, Duration::from_secs(5), |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Playing && s.duration_ms.is_some_and(|d| d.abs_diff(3000) < 100))));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(5),
+        |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Playing && s.duration_ms.is_some_and(|d| d.abs_diff(3000) < 100))
+    ));
 
     // Position advances in real time.
-    assert!(wait_for(&rx, Duration::from_secs(3), |e| matches!(e, EngineEvent::Position { position_ms, .. } if *position_ms >= 500)));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(3),
+        |e| matches!(e, EngineEvent::Position { position_ms, .. } if *position_ms >= 500)
+    ));
 
     // Pause holds position.
     engine.send(Command::Pause);
@@ -72,14 +80,30 @@ fn plays_seeks_and_advances_gaplessly() {
     }));
     std::thread::sleep(Duration::from_millis(400));
     engine.send(Command::Refresh);
-    assert!(wait_for(&rx, Duration::from_secs(2), |e| matches!(e, EngineEvent::State(s) if s.position_ms.abs_diff(paused_at) < 60)));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(2),
+        |e| matches!(e, EngineEvent::State(s) if s.position_ms.abs_diff(paused_at) < 60)
+    ));
 
     // Seek near the end, resume, and expect a gapless transition to track b.
     engine.send(Command::Seek(2_000));
     engine.send(Command::Play);
-    assert!(wait_for(&rx, Duration::from_secs(5), |e| matches!(e, EngineEvent::TrackEnded { track_id, completed: true, .. } if track_id == "a.flac")));
-    assert!(wait_for(&rx, Duration::from_secs(2), |e| matches!(e, EngineEvent::State(s) if s.current.as_ref().is_some_and(|c| c.track_id == "b.flac"))));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(5),
+        |e| matches!(e, EngineEvent::TrackEnded { track_id, completed: true, .. } if track_id == "a.flac")
+    ));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(2),
+        |e| matches!(e, EngineEvent::State(s) if s.current.as_ref().is_some_and(|c| c.track_id == "b.flac"))
+    ));
 
     // End of queue -> stopped.
-    assert!(wait_for(&rx, Duration::from_secs(5), |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Stopped && s.current.is_none())));
+    assert!(wait_for(
+        &rx,
+        Duration::from_secs(5),
+        |e| matches!(e, EngineEvent::State(s) if s.status == PlaybackStatus::Stopped && s.current.is_none())
+    ));
 }
