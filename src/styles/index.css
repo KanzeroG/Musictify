@@ -221,6 +221,165 @@ button {
   animation: fade-in 160ms var(--ease-out-quart);
 }
 
+/* ---- Motion ------------------------------------------------------------------------------
+ * Entrances use ease-out and stay at or under 300ms; exits are shorter. Movement is limited to
+ * transform and opacity. The reduced-motion rules at the end of this file switch it all off. */
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}
+.fade-only {
+  animation: fade 140ms var(--ease-out-quart);
+}
+/* Opacity only: track lists measure their offset on mount, so pages must not be translated. */
+.page-in {
+  animation: fade 180ms var(--ease-out-quart);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.card-in {
+  animation: card-in 260ms var(--ease-out-quart) backwards;
+}
+.card-in:nth-child(2) {
+  animation-delay: 25ms;
+}
+.card-in:nth-child(3) {
+  animation-delay: 50ms;
+}
+.card-in:nth-child(4) {
+  animation-delay: 75ms;
+}
+.card-in:nth-child(5) {
+  animation-delay: 100ms;
+}
+.card-in:nth-child(n + 6) {
+  animation-delay: 125ms;
+}
+.card-art img {
+  transition: scale 300ms var(--ease-out-quart);
+}
+.group:hover .card-art img {
+  scale: 1.04;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.menu-in {
+  animation: menu-in 130ms var(--ease-out-quart);
+}
+.dialog-in {
+  animation: menu-in 200ms var(--ease-out-quart);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+.toast-in {
+  animation: toast-in 220ms var(--ease-out-quart);
+}
+.toast-out {
+  animation: fade-away 160ms ease-out forwards;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.panel-in {
+  animation: panel-in 240ms var(--ease-out-quart);
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+.sheet-in {
+  animation: sheet-in 300ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+.sheet-out {
+  animation: sheet-out 240ms cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
+}
+
+.cover-in {
+  animation: fade 350ms ease-out;
+}
+
+.glyph-layer {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 150ms ease,
+    scale 150ms var(--ease-out-quart);
+}
+.glyph-hidden {
+  opacity: 0;
+  scale: 0.6;
+}
+
+@keyframes like-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.22);
+  }
+}
+.like-pop {
+  animation: like-pop 280ms var(--ease-out-quart);
+}
+
+/* Registered so colours inside gradients can transition between covers. */
+@property --mt-tint {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+.tint {
+  transition: --mt-tint 700ms ease;
+}
+
+/* Slow light behind the fullscreen player; paused together with the music. */
+@keyframes ambient {
+  to {
+    transform: translate3d(12%, 8%, 0) scale(1.15);
+  }
+}
+.ambient {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side, rgb(255 255 255 / 0.1), transparent) 10% 15% / 60% 70% no-repeat,
+    radial-gradient(closest-side, rgb(255 255 255 / 0.06), transparent) 85% 75% / 55% 60% no-repeat;
+  animation: ambient 18s ease-in-out infinite alternate;
+}
+
 /* Playing indicator bars */
 @keyframes eq {
   0%,
@@ -236,20 +395,28 @@ button {
   animation: eq 0.9s ease-in-out infinite;
 }
 
+[data-reduce-motion="true"] .ambient {
+  display: none;
+}
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ambient {
+    display: none;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }

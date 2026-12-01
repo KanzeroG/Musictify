@@ -1,8 +1,9 @@
 // Small shared UI primitives.
-import { Music } from "lucide-react";
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ART } from "@/lib/art";
 import { artworkUrl } from "@/lib/artwork";
+import { PlayPauseGlyph } from "./motion";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -37,7 +38,7 @@ export function Tooltip({ label, children, side = "top" }: { label: string; chil
         createPortal(
           <div
             role="tooltip"
-            className="pointer-events-none fixed z-[100] max-w-xs -translate-x-1/2 rounded-md bg-elevated px-2 py-1 text-xs font-medium text-fg shadow-lg shadow-black/40 animate-in"
+            className="pointer-events-none fixed z-[100] max-w-xs -translate-x-1/2 rounded-md bg-elevated px-2 py-1 text-xs font-medium text-fg shadow-lg shadow-black/40 fade-only"
             style={{
               left: Math.max(60, Math.min(pos.x, window.innerWidth - 60)),
               top: pos.y,
@@ -74,7 +75,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         aria-label={label}
         aria-pressed={active}
         className={cx(
-          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40",
+          "relative inline-flex shrink-0 items-center justify-center rounded-full transition-[color,scale] duration-150 enabled:active:scale-90 disabled:opacity-40",
           dims,
           active ? "text-accent hover:text-accent-hover" : "text-muted hover:text-fg",
           className,
@@ -100,7 +101,7 @@ export function PlayCircle({ playing, onClick, size = 48, label }: { playing?: b
       className="inline-flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/30 transition-transform hover:scale-105 hover:bg-accent-hover active:scale-95"
       style={{ width: size, height: size }}
     >
-      {playing ? <PauseGlyph size={size * 0.42} /> : <PlayGlyph size={size * 0.42} />}
+      <PlayPauseGlyph playing={!!playing} size={size * 0.42} />
     </button>
   );
 }
@@ -131,7 +132,7 @@ export function Button({
     <button
       type="button"
       className={cx(
-        "inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-50",
+        "inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-[color,background-color,border-color,scale] duration-150 enabled:active:scale-[0.97] disabled:opacity-50",
         variant === "primary" && "bg-accent text-on-accent hover:bg-accent-hover",
         variant === "secondary" && "border border-subtle/60 text-fg hover:border-fg",
         variant === "ghost" && "text-muted hover:bg-hover hover:text-fg",
@@ -186,7 +187,7 @@ export function Artwork({
   }
   return (
     <div className={cx(base, "flex items-center justify-center text-subtle")} aria-hidden={!alt}>
-      {icon ?? <Music className="h-[38%] w-[38%]" strokeWidth={1.5} />}
+      {icon ?? <img src={ART.cover} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />}
     </div>
   );
 }
@@ -236,18 +237,25 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function EmptyState({
   icon,
+  art,
   title,
   description,
   action,
 }: {
   icon?: ReactNode;
+  /** Illustration URL; shown instead of `icon`. */
+  art?: string;
   title: string;
   description?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center animate-in">
-      {icon && <div className="mb-4 text-subtle">{icon}</div>}
+      {art ? (
+        <img src={art} alt="" draggable={false} className="mb-6 h-40 w-40 rounded-2xl shadow-xl shadow-black/30" />
+      ) : (
+        icon && <div className="mb-4 text-subtle">{icon}</div>
+      )}
       <h2 className="text-xl font-bold text-fg">{title}</h2>
       {description && <p className="mt-2 text-sm text-muted">{description}</p>}
       {action && <div className="mt-6">{action}</div>}
@@ -287,13 +295,13 @@ export function Dialog({ title, onClose, children, width = 480 }: { title: strin
   }, [onClose]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-6" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-6 fade-only" onMouseDown={onClose}>
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-full w-full overflow-auto rounded-lg bg-elevated p-6 shadow-2xl shadow-black/60 animate-in"
+        className="max-h-full w-full overflow-auto rounded-lg bg-elevated p-6 shadow-2xl shadow-black/60 dialog-in"
         style={{ maxWidth: width }}
         onMouseDown={(e) => e.stopPropagation()}
       >

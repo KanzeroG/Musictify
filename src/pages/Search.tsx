@@ -1,10 +1,10 @@
-import { Search as SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CardGrid, MediaCard, Shelf } from "@/components/cards";
 import { TrackList } from "@/components/TrackList";
 import { Artwork, cx, EmptyState, PlayCircle } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
+import { ART } from "@/lib/art";
 import type { SearchResults } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
@@ -33,7 +33,7 @@ export function SearchPage({ query }: { query: string }) {
   if (!q) {
     return (
       <EmptyState
-        icon={<SearchIcon size={48} />}
+        art={ART.search}
         title="Search your music"
         description={`Find songs, albums, artists and playlists across ${counts ? `${counts.tracks.toLocaleString()} songs` : "your library"}. Online music providers are not available yet.`}
       />

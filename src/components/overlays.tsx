@@ -21,7 +21,8 @@ function MenuList({ items, x, y, onDone, level = 0 }: { items: MenuItem[]; x: nu
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
+    // Layout size, not getBoundingClientRect: the open animation scales the menu.
+    const r = { width: el.offsetWidth, height: el.offsetHeight };
     let nx = x;
     let ny = y;
     if (nx + r.width > window.innerWidth - 8) nx = level > 0 ? x - r.width - (ref.current?.offsetWidth ?? 0) : window.innerWidth - r.width - 8;
@@ -40,8 +41,8 @@ function MenuList({ items, x, y, onDone, level = 0 }: { items: MenuItem[]; x: nu
       ref={ref}
       role="menu"
       tabIndex={-1}
-      className="fixed z-[95] min-w-[220px] max-w-[320px] rounded-md bg-elevated p-1 text-sm shadow-xl shadow-black/50 outline-none animate-in"
-      style={{ left: pos.x, top: pos.y }}
+      className="fixed z-[95] min-w-[220px] max-w-[320px] rounded-md bg-elevated p-1 text-sm shadow-xl shadow-black/50 outline-none menu-in"
+      style={{ left: pos.x, top: pos.y, transformOrigin: level === 0 ? `${x - pos.x}px ${y - pos.y}px` : "0 0" }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -138,7 +139,8 @@ export function Toasts() {
           key={t.id}
           role={t.kind === "error" ? "alert" : "status"}
           className={cx(
-            "max-w-lg rounded-lg px-4 py-2.5 text-sm font-medium shadow-xl shadow-black/40 animate-in",
+            "max-w-lg rounded-lg px-4 py-2.5 text-sm font-medium shadow-xl shadow-black/40",
+            t.leaving ? "toast-out" : "toast-in",
             t.kind === "error" ? "bg-danger text-black" : t.kind === "warning" ? "bg-warning text-black" : "bg-[#3d91f4] text-white",
           )}
         >

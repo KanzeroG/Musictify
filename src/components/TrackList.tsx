@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDownCircle, Clock3, Cloud, Heart, MoreHorizontal } from "lucide-react";
+import { ArrowDownCircle, Clock3, Cloud, MoreHorizontal } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { trackMenu } from "@/features/trackActions";
 import { formatDuration, formatRelative } from "@/lib/format";
@@ -7,6 +7,7 @@ import type { SortField, Track } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { useUi } from "@/stores/ui";
+import { LikeIcon } from "./motion";
 import { Artwork, cx, EqualizerIcon, PlayGlyph, Tooltip, useElementWidth } from "./ui";
 
 /** The main content scroll container; track lists virtualize against it. */
@@ -402,7 +403,7 @@ const TrackRow = memo(function TrackRow(p: RowProps) {
             setLiked(await toggleLike({ id: t.id, liked }));
           }}
         >
-          <Heart size={16} fill={liked ? "currentColor" : "none"} />
+          <LikeIcon key={t.id} liked={liked} size={16} />
         </button>
         <span className="w-10 text-right tabular">{formatDuration(t.durationMs)}</span>
         <button

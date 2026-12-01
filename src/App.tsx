@@ -158,12 +158,12 @@ export function App() {
   return (
     <div className="flex h-full flex-col bg-canvas" style={{ "--sidebar-w": `${sidebarWidth}px` } as React.CSSProperties} onContextMenu={(e) => e.preventDefault()}>
       <TitleBar />
-      <div className="flex min-h-0 flex-1 gap-2 px-2">
+      <div className="relative flex min-h-0 flex-1 gap-2 px-2">
         <Sidebar />
         <main className="relative min-w-0 flex-1 overflow-hidden rounded-[var(--radius-panel)] bg-surface">
           <ScrollContext.Provider value={scrollRef}>
             <div ref={scrollRef} className="scroll-area h-full">
-              <div key={index} className="min-h-full">
+              <div key={index} className="page-in min-h-full">
                 <Page route={route} />
               </div>
             </div>
@@ -177,7 +177,7 @@ export function App() {
       <DialogHost />
       <Toasts />
       {dropping && (
-        <div className="pointer-events-none fixed inset-2 z-[70] flex items-center justify-center rounded-xl border-2 border-dashed border-accent bg-black/70">
+        <div className="pointer-events-none fixed inset-2 z-[70] flex items-center justify-center rounded-xl border-2 border-dashed border-accent bg-black/70 fade-only">
           <div className="text-center">
             <Upload size={48} className="mx-auto mb-3 text-accent" />
             <div className="text-2xl font-bold">Drop to add to your library</div>

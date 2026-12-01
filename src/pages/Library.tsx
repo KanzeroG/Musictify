@@ -5,6 +5,7 @@ import { Button, cx, EmptyState } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { importM3u, playlistMenu } from "@/layouts/Sidebar";
 import { api } from "@/lib/api";
+import { ART } from "@/lib/art";
 import { formatBytes, formatLongDuration, plural } from "@/lib/format";
 import { useLibrary } from "@/stores/library";
 import { useUi, type LibraryTab } from "@/stores/ui";
@@ -114,7 +115,7 @@ function PlaylistsGrid() {
         </Button>
       </div>
       {playlists.length === 0 ? (
-        <EmptyState icon={<ListMusic size={48} />} title="Create your first playlist" description="It's easy — we'll help you." />
+        <EmptyState art={ART.playlist} title="Create your first playlist" description="It's easy — we'll help you." />
       ) : (
         <CardGrid>
           {playlists.map((p) => (
