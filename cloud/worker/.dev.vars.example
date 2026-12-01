@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `wrangler dev` (git-ignored). Use different values in production.
+OWNER_PASSPHRASE=change-me-local-only
+TOKEN_SECRET=local-development-secret-at-least-32-bytes-long

@@ -1,0 +1,25 @@
+# Musictify Cloud API — deployed to YOUR Cloudflare account. See CLOUD_SETUP.md.
+name = "musictify-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Storage quota enforced by the API (bytes). 10 GiB = R2's free storage tier.
+[vars]
+QUOTA_BYTES = "10737418240"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "musictify"
+# Replace with the id printed by `wrangler d1 create musictify`.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "musictify-media"
+
+# Secrets (never put these in this file):
+#   wrangler secret put OWNER_PASSPHRASE   # used once per device to pair it
+#   wrangler secret put TOKEN_SECRET       # random 32+ byte string for signing tokens
+#   wrangler secret put INGEST_WORKER_TOKEN  # optional: enables the remote ingestion API
