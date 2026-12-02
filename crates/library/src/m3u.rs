@@ -15,7 +15,8 @@ pub fn export(name: &str, tracks: &[Track]) -> String {
             t.artist_name.replace('\n', " "),
             t.title.replace('\n', " ")
         ));
-        out.push_str(&t.path);
+        // Other players do not understand the Windows extended-length prefix.
+        out.push_str(t.path.strip_prefix(r"\\?\").filter(|p| !p.starts_with("UNC")).unwrap_or(&t.path));
         out.push('\n');
     }
     out

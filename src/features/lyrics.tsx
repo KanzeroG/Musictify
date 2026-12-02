@@ -47,10 +47,11 @@ export function LyricsView({ lyrics, size = "lg", maxLines }: { lyrics: Lyrics; 
   const seek = usePlayer((s) => s.seek);
 
   useEffect(() => {
-    if (active < 0 || Date.now() - userScrolledAt.current < 3000) return;
+    // The short preview never scrolls itself; scrollIntoView would move the panel around it.
+    if (maxLines || active < 0 || Date.now() - userScrolledAt.current < 3000) return;
     const el = containerRef.current?.querySelector<HTMLElement>(`[data-line="${active}"]`);
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [active]);
+  }, [active, maxLines]);
 
   if (lines.length === 0) {
     return (
@@ -81,7 +82,7 @@ export function LyricsView({ lyrics, size = "lg", maxLines }: { lyrics: Lyrics; 
               // Lyrics sit on an artwork-coloured background, so colours are fixed white/black.
               state === "active" && "text-white",
               state === "past" && "text-white/60 hover:text-white/90",
-              state === "future" && (size === "lg" ? "text-black/55 hover:text-white/90" : "text-white/45 hover:text-white/90"),
+              state === "future" && "text-white/40 hover:text-white/90",
             )}
           >
             {l.text || "♪"}

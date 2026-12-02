@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt, LikeIcon, PlayPauseGlyph } from "@/components/motion";
 import { cx, IconButton, Slider } from "@/components/ui";
 import { trackMenu } from "@/features/trackActions";
@@ -63,9 +64,9 @@ function NowPlayingInfo() {
         >
           {track.title}
         </button>
-        <button type="button" className="block max-w-full truncate text-xs text-muted hover:text-fg hover:underline" onClick={() => navigate({ name: "artist", id: track.artistId })}>
-          {track.artistName}
-        </button>
+        <div className="truncate text-xs text-muted" title={track.artistName}>
+          <ArtistLinks track={track} />
+        </div>
       </div>
       <IconButton label={track.liked ? "Remove from Liked Songs" : "Save to Liked Songs"} size="sm" onClick={() => toggleLike(track)} className={track.liked ? "!text-accent" : ""}>
         <LikeIcon key={track.id} liked={track.liked} size={16} />

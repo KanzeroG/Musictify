@@ -22,6 +22,7 @@ export function TransfersPage() {
       />
     );
   }
+  const pending = jobs.filter((j) => j.status === "queued" || j.status === "running");
   const finished = jobs.some((j) => j.status === "done" || j.status === "cancelled");
 
   return (
@@ -32,6 +33,9 @@ export function TransfersPage() {
           <p className="mt-2 text-sm text-muted">Uploads to and downloads from your cloud. Failed transfers retry automatically with increasing delays.</p>
         </div>
         <div className="flex shrink-0 gap-2">
+          <Button variant="ghost" className="whitespace-nowrap" disabled={pending.length === 0} onClick={() => api.cloudCancelAllJobs()}>
+            Cancel all
+          </Button>
           <Button variant="ghost" className="whitespace-nowrap" disabled={!finished} onClick={() => api.cloudClearJobs()}>
             Clear finished
           </Button>

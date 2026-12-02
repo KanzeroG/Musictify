@@ -5,7 +5,10 @@ export interface Track {
   path: string;
   title: string;
   artistId: string;
+  /** Every credited artist, joined for display. */
   artistName: string;
+  /** Every credited artist in order; the first is `artistId`. */
+  artists: { id: string; name: string }[];
   albumId: string | null;
   albumTitle: string | null;
   trackNo: number | null;

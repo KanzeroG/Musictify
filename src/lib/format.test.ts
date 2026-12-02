@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration, formatLongDuration, greeting, plural } from "./format";
+import { displayPath, formatBytes, formatDuration, formatLongDuration, greeting, plural } from "./format";
 
 describe("format", () => {
+  it("hides the extended-length path prefix", () => {
+    expect(displayPath("\\\\?\\C:\\Music")).toBe("C:\\Music");
+    expect(displayPath("\\\\?\\UNC\\nas\\music")).toBe("\\\\nas\\music");
+    expect(displayPath("/home/me")).toBe("/home/me");
+  });
+
   it("formats durations", () => {
     expect(formatDuration(0)).toBe("0:00");
     expect(formatDuration(187_000)).toBe("3:07");

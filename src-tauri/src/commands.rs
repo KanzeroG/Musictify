@@ -42,6 +42,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         cloud_delete,
         cloud_jobs,
         cloud_cancel_job,
+        cloud_cancel_all_jobs,
         cloud_retry_job,
         cloud_clear_jobs,
         cloud_sync_now,
@@ -703,10 +704,12 @@ async fn player_load(
 ) -> CmdResult<()> {
     let l = lib(&state);
     let ids = track_ids.clone();
-    let start_id = track_ids.get(start).cloned();
     let items = blocking(move || to_items(&l, &ids)).await?;
-    // Unplayable tracks were filtered out; find the requested start again.
-    let start = start_id.and_then(|id| items.iter().position(|i| i.track_id == id)).unwrap_or(0);
+    // Unplayable tracks were filtered out: count the playable ones before the requested start
+    // (by position, because a playlist may contain the same track twice).
+    let playable: std::collections::HashSet<&str> = items.iter().map(|i| i.track_id.as_str()).collect();
+    let start = track_ids.iter().take(start).filter(|id| playable.contains(id.as_str())).count();
+    let start = start.min(items.len().saturating_sub(1));
     if items.is_empty() {
         return Err("none of these tracks can be played".into());
     }
@@ -719,7 +722,7 @@ async fn player_load(
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum PlayerCommand {
     Play,
     Pause,
@@ -838,4 +841,29 @@ async fn set_setting(state: State<'_, AppState>, key: String, value: serde_json:
 #[tauri::command]
 fn app_paths(state: State<'_, AppState>) -> AppPaths {
     state.paths.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The UI sends camelCase fields (see PlayerCommand in src/lib/types.ts).
+    #[test]
+    fn player_commands_accept_the_ui_payloads() {
+        for json in [
+            r#"{"type":"seek","positionMs":60000}"#,
+            r#"{"type":"removeUpNext","index":1}"#,
+            r#"{"type":"moveUpNext","from":0,"to":2}"#,
+            r#"{"type":"repeat","mode":"one"}"#,
+            r#"{"type":"sleepTimer","timer":{"kind":"after","ms":1000}}"#,
+            r#"{"type":"sleepTimer","timer":{"kind":"endOfTrack"}}"#,
+            r#"{"type":"sleepTimer","timer":null}"#,
+        ] {
+            assert!(serde_json::from_str::<PlayerCommand>(json).is_ok(), "{json}");
+        }
+        assert!(matches!(
+            serde_json::from_str(r#"{"type":"seek","positionMs":60000}"#),
+            Ok(PlayerCommand::Seek { position_ms: 60000 })
+        ));
+    }
 }

@@ -3,6 +3,7 @@
 //! Audio files stay on the filesystem; SQLite stores metadata, playlists, favourites and
 //! listening history. All public types serialise as camelCase JSON for the UI.
 
+mod artists;
 pub mod cloud;
 mod db;
 pub mod lyrics;

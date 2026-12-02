@@ -8,7 +8,7 @@ Nothing here is run or paid for by the Musictify project.
 
 Cloudflare's free tiers cover typical personal libraries, but check current pricing before you deploy:
 R2 (storage, operations; no egress fees), D1, and Workers each have free allowances. The API enforces a
-storage quota (`QUOTA_BYTES`, default 10 GiB) so you don't exceed what you planned. Monitor usage in the
+storage quota (`QUOTA_BYTES`, default 9 GB) so you don't exceed what you planned. Monitor usage in the
 Cloudflare dashboard (R2 → your bucket → Metrics) and via `GET /v1/usage`.
 
 ## 1. Prerequisites
@@ -92,6 +92,31 @@ devices from **Settings → Cloud → Devices**.
 - **Other devices:** connect them to the same API URL; the library, playlists, likes and play history sync automatically every few minutes (or *Sync now*). Songs that exist only in the cloud show a cloud icon and stream when played.
 - **Offline:** right-click → *Download for offline*. Downloads are listed under **Downloads** and are never removed automatically. Streamed songs go into a separate cache with a size limit (oldest-played removed first).
 - **Deleting:** *Remove from library* only affects this device. *Delete from cloud* removes the audio for all devices (unreferenced objects are cleaned up after a 24-hour grace period via `POST /v1/maintenance/orphans?apply=true`).
+
+## Backblaze B2 instead of R2
+
+The API can keep audio in any S3-compatible service; D1 and the Worker stay on Cloudflare. Create a
+**private** B2 bucket, set its lifecycle to *Keep only the last version of the file*, and create an
+application key limited to that bucket with read and write access. Skip the R2 commands above and use
+a separate config file in every command:
+
+```bash
+cp wrangler.b2.example.toml wrangler.b2.toml
+```
+
+Fill in `S3_ENDPOINT`, `S3_BUCKET` and the D1 `database_id`, then:
+
+```bash
+pnpm exec wrangler d1 migrations apply musictify --remote -c wrangler.b2.toml
+pnpm exec wrangler secret put S3_ACCESS_KEY_ID -c wrangler.b2.toml
+pnpm exec wrangler secret put S3_SECRET_ACCESS_KEY -c wrangler.b2.toml
+pnpm exec wrangler secret put OWNER_PASSPHRASE -c wrangler.b2.toml
+pnpm exec wrangler secret put TOKEN_SECRET -c wrangler.b2.toml
+pnpm exec wrangler deploy -c wrangler.b2.toml
+```
+
+`POST /v1/maintenance/orphans?apply=true` deletes at most 20 objects per call with this storage; repeat
+it while `remaining` is above zero.
 
 ## Local development
 

@@ -15,6 +15,7 @@ use lofty::picture::{MimeType, PictureType};
 use lofty::tag::{Accessor, ItemKey};
 use rusqlite::{params, OptionalExtension, Transaction};
 
+use crate::artists::{set_credits, split_artists, upsert_artists};
 use crate::{new_id, now_ms, Error, Library, MusicFolder, Result, ScanFailure, ScanProgress, ScanReport};
 
 /// Extensions the scanner indexes. Opus is indexed but marked unplayable until a decoder exists.
@@ -34,7 +35,8 @@ pub fn is_audio_file(path: &Path) -> bool {
 #[derive(Debug, Clone, Default)]
 pub struct FileMetadata {
     pub title: String,
-    pub artist: String,
+    /// Credited artists in order; never empty.
+    pub artists: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
     pub track_no: Option<u32>,
@@ -62,7 +64,7 @@ pub fn read_metadata(path: &Path) -> std::result::Result<FileMetadata, String> {
 
     let mut meta = FileMetadata {
         title: file_stem,
-        artist: "Unknown Artist".into(),
+        artists: vec!["Unknown Artist".into()],
         duration_ms: props.duration().as_millis() as u64,
         bitrate_kbps: props.audio_bitrate(),
         sample_rate: props.sample_rate(),
@@ -80,8 +82,17 @@ pub fn read_metadata(path: &Path) -> std::result::Result<FileMetadata, String> {
         if let Some(t) = clean(tag.title().as_deref()) {
             meta.title = t;
         }
-        if let Some(a) = clean(tag.artist().as_deref()) {
-            meta.artist = a;
+        // Formats with real multi-value tags yield one value per artist; others use separators.
+        let mut artists: Vec<String> = Vec::new();
+        for value in tag.get_strings(ItemKey::TrackArtist).filter_map(|v| clean(Some(v))) {
+            for name in split_artists(&value) {
+                if !artists.contains(&name) {
+                    artists.push(name);
+                }
+            }
+        }
+        if !artists.is_empty() {
+            meta.artists = artists;
         }
         meta.album = clean(tag.album().as_deref());
         meta.album_artist = clean(tag.get_string(ItemKey::AlbumArtist));
@@ -222,7 +233,10 @@ pub(crate) fn refresh_fts(tx: &Transaction, track_id: &str) -> rusqlite::Result<
     tx.execute("DELETE FROM tracks_fts WHERE track_id = ?1", [track_id])?;
     tx.execute(
         "INSERT INTO tracks_fts (track_id, title, artist, album, genre)
-         SELECT t.id, t.title, ar.name, COALESCE(al.title, ''), COALESCE(t.genre, '')
+         SELECT t.id, t.title,
+                COALESCE((SELECT group_concat(ca.name, ', ') FROM track_credits c JOIN artists ca ON ca.id = c.artist_id
+                           WHERE c.track_id = t.id), ar.name),
+                COALESCE(al.title, ''), COALESCE(t.genre, '')
          FROM tracks t JOIN artists ar ON ar.id = t.artist_id LEFT JOIN albums al ON al.id = t.album_id
          WHERE t.id = ?1",
         [track_id],
@@ -237,7 +251,8 @@ pub(crate) fn prune_orphans(tx: &Transaction) -> rusqlite::Result<()> {
         [],
     )?;
     tx.execute(
-        "DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM tracks) AND id NOT IN (SELECT artist_id FROM albums)",
+        "DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM tracks) AND id NOT IN (SELECT artist_id FROM albums)
+         AND id NOT IN (SELECT artist_id FROM track_credits)",
         [],
     )?;
     tx.execute("DELETE FROM favorites WHERE entity_type = 'album' AND entity_id NOT IN (SELECT id FROM albums)", [])?;
@@ -603,9 +618,11 @@ fn write_track(
     }
 
     let m = &p.meta;
-    let artist_id = upsert_artist(tx, &m.artist)?;
-    let album_artist_id = match &m.album_artist {
-        Some(a) => upsert_artist(tx, a)?,
+    let artist_ids = upsert_artists(tx, &m.artists)?;
+    let artist_id = artist_ids[0].clone();
+    let album_artist_id = match m.album_artist.as_deref().map(split_artists).and_then(|names| names.into_iter().next())
+    {
+        Some(a) => upsert_artist(tx, &a)?,
         None => artist_id.clone(),
     };
     let album_id = match &m.album {
@@ -640,6 +657,7 @@ fn write_track(
             id
         }
     };
+    set_credits(tx, &id, &artist_ids)?;
     refresh_fts(tx, &id)?;
     Ok(if p.existing_id.is_some() { Outcome::Updated } else { Outcome::Added })
 }

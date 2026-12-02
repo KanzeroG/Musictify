@@ -119,6 +119,7 @@ export const api = {
   cloudDelete: (trackId: string) => invoke<void>("cloud_delete", { trackId }),
   cloudJobs: () => invoke<Job[]>("cloud_jobs"),
   cloudCancelJob: (id: number) => invoke<void>("cloud_cancel_job", { id }),
+  cloudCancelAllJobs: () => invoke<void>("cloud_cancel_all_jobs"),
   cloudRetryJob: (id: number) => invoke<void>("cloud_retry_job", { id }),
   cloudClearJobs: () => invoke<void>("cloud_clear_jobs"),
   cloudSyncNow: () => invoke<[number, number]>("cloud_sync_now"),

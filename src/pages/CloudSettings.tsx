@@ -161,7 +161,23 @@ function Connected({ Row, Toggle }: { Row: React.FC<{ title: string; description
       {info.error && <p className="text-sm text-warning">Can't reach your Cloud API right now ({info.error}). Downloaded songs still play offline.</p>}
 
       <Row title="Upload library" description="Upload every local song that isn't in your cloud yet. Your local files are never moved or deleted.">
-        <Button onClick={async () => { const n = await api.cloudUploadMissing(); toast(n ? `Queued ${n} uploads` : "Everything is already uploaded"); if (n) navigate({ name: "transfers" }); }}>Upload all</Button>
+        <Button
+          onClick={() =>
+            dialogs.open({
+              kind: "confirm",
+              title: "Upload your whole library?",
+              message: "Every local song that isn't in your cloud yet will be uploaded. You can stop it from Transfers.",
+              confirmLabel: "Upload all",
+              onConfirm: async () => {
+                const n = await api.cloudUploadMissing();
+                toast(n ? `Queued ${n} uploads` : "Everything is already uploaded");
+                if (n) navigate({ name: "transfers" });
+              },
+            })
+          }
+        >
+          Upload all
+        </Button>
       </Row>
       <Row title="Upload new imports automatically">
         <Toggle label="Auto upload" checked={s.autoUpload} onChange={(v) => update({ autoUpload: v })} />

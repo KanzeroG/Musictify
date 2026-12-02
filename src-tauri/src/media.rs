@@ -40,7 +40,7 @@ pub fn init(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         #[cfg(windows)]
-        let hwnd = handle.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as *mut std::ffi::c_void);
+        let hwnd = handle.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0);
         #[cfg(not(windows))]
         let hwnd = None;
 

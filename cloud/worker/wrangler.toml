@@ -4,9 +4,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Storage quota enforced by the API (bytes). 10 GiB = R2's free storage tier.
+# Storage quota enforced by the API (bytes). Kept below R2's free 10 GB-month so usage stays free.
 [vars]
-QUOTA_BYTES = "10737418240"
+QUOTA_BYTES = "9000000000"
 
 [[d1_databases]]
 binding = "DB"

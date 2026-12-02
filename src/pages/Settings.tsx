@@ -5,7 +5,7 @@ import { useDialogs } from "@/components/overlays";
 import { Button, cx } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { api, errorMessage } from "@/lib/api";
-import { formatBytes, formatRelative, plural } from "@/lib/format";
+import { displayPath, formatBytes, formatRelative, plural } from "@/lib/format";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { DEFAULT_ACCENT, toast, useUi } from "@/stores/ui";
@@ -105,8 +105,8 @@ function LibrarySection() {
           <div key={f.id} className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3">
             <FolderOpen size={18} className="shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm selectable" title={f.path}>
-                {f.path}
+              <div className="truncate text-sm selectable" title={displayPath(f.path)}>
+                {displayPath(f.path)}
               </div>
               <div className="text-xs text-muted">
                 {plural(f.trackCount, "song")} · {f.lastScanAt ? `scanned ${formatRelative(f.lastScanAt)}` : "not scanned yet"}
@@ -117,12 +117,12 @@ function LibrarySection() {
             </Button>
             <Button
               variant="ghost"
-              aria-label={`Remove ${f.path}`}
+              aria-label={`Remove ${displayPath(f.path)}`}
               onClick={() =>
                 dialogs.open({
                   kind: "confirm",
                   title: "Remove folder?",
-                  message: `Songs from “${f.path}” will be removed from your library. Your files are not deleted.`,
+                  message: `Songs from “${displayPath(f.path)}” will be removed from your library. Your files are not deleted.`,
                   confirmLabel: "Remove",
                   danger: true,
                   onConfirm: () => api.removeFolder(f.id),

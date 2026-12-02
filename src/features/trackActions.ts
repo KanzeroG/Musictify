@@ -104,7 +104,12 @@ export function trackMenu({ tracks, context, playlist }: TrackMenuContext): Menu
   });
   items.push({ label: "", separator: true });
   if (single) {
-    items.push({ label: "Go to artist", icon: UserRound, onSelect: () => navigate({ name: "artist", id: single.artistId }) });
+    const goTo = (id: string) => () => navigate({ name: "artist", id });
+    items.push(
+      single.artists.length > 1
+        ? { label: "Go to artist", icon: UserRound, submenu: single.artists.map((a) => ({ label: a.name, onSelect: goTo(a.id) })) }
+        : { label: "Go to artist", icon: UserRound, onSelect: goTo(single.artistId) },
+    );
     if (single.albumId) {
       const albumId = single.albumId;
       items.push({ label: "Go to album", icon: Disc3, onSelect: () => navigate({ name: "album", id: albumId }) });

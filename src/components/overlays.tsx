@@ -313,7 +313,7 @@ function EditTrackDialog({ track, onClose }: { track: Track; onClose: () => void
           <TextField label="Genre" value={f.genre} onChange={set("genre")} />
         </div>
         <p className="col-span-2 text-xs text-subtle">
-          Changes are stored in your Musictify library and kept when the folder is rescanned. The audio file itself is not modified.
+          Separate several artists with “;”. Changes are stored in your Musictify library and kept when the folder is rescanned. The audio file itself is not modified.
         </p>
         <div className="col-span-2 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
