@@ -179,6 +179,20 @@ function Connected({ Row, Toggle }: { Row: React.FC<{ title: string; description
           Upload all
         </Button>
       </Row>
+      <Row title="Get the library from the cloud again" description="Adds every song in your cloud to this device, for example after deleting local files. Nothing is deleted.">
+        <Button
+          onClick={async () => {
+            try {
+              const [, pulled] = await api.cloudResync();
+              toast(`Library refreshed from the cloud (${pulled} changes)`);
+            } catch (e) {
+              toast(errorMessage(e), "error");
+            }
+          }}
+        >
+          Refresh library
+        </Button>
+      </Row>
       <Row title="Upload new imports automatically">
         <Toggle label="Auto upload" checked={s.autoUpload} onChange={(v) => update({ autoUpload: v })} />
       </Row>

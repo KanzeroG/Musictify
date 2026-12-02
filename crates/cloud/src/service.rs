@@ -550,6 +550,13 @@ impl CloudService {
 
     // ---- sync --------------------------------------------------------------------------
 
+    /// Pull the whole library from the cloud again, e.g. after local songs were removed.
+    /// Last-writer-wins still applies, so newer local edits are kept.
+    pub fn resync_from_cloud(&self) -> CloudResult<(usize, usize)> {
+        self.lib().set_setting(KEY_CURSOR, &0i64).map_err(err_other)?;
+        self.sync_now()
+    }
+
     pub fn request_sync(&self) {
         let (m, c) = &self.0.sync_wake;
         *m.lock().unwrap() = true;

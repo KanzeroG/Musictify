@@ -1,8 +1,9 @@
 name: Release
 
-# Builds Windows installers for a version tag (vX.Y.Z) and attaches them to a *draft* GitHub Release.
-# Publishing the release stays a manual decision. Code signing and auto-update signing require keys
-# owned by the maintainer (TAURI_SIGNING_PRIVATE_KEY etc.) and are not configured yet.
+# Builds the Windows installer for a version tag (vX.Y.Z), signs the update with the maintainer's
+# updater key and publishes it as a pre-release (beta). The update feed is the latest.json asset of
+# the fixed "updater" release, which installed apps poll (see plugins.updater in tauri.conf.json).
+# Required secrets: TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 
 on:
   push:
@@ -11,11 +12,25 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tag must match the app version
+        shell: bash
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} does not match version $v"; exit 1; }
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "TAURI_SIGNING_PRIVATE_KEY secret is missing"; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: pnpm/action-setup@v4
@@ -25,11 +40,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Musictify ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md for details.
-          releaseDraft: true
+          releaseName: Musictify ${{ github.ref_name }} (beta)
+          releaseBody: Beta build. Installed apps update themselves; see CHANGELOG.md for details.
+          releaseDraft: false
           prerelease: true
+          args: --bundles nsis
+          updaterJsonPreferNsis: true
+      - name: Publish the update feed
+        shell: bash
+        run: |
+          gh release download "$GITHUB_REF_NAME" -p latest.json -D feed
+          gh release view updater >/dev/null 2>&1 || gh release create updater --prerelease --title "Update feed" --notes "Used by Musictify's in-app updater. Download installers from the versioned releases."
+          gh release upload updater feed/latest.json --clobber

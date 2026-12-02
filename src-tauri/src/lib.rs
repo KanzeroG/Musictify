@@ -39,6 +39,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("artwork", |ctx, request| {
             let state = ctx.app_handle().state::<AppState>();
             commands::artwork_response(&state.library, request.uri().path())

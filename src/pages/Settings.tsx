@@ -1,8 +1,10 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Check, FolderOpen, FolderPlus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useDialogs } from "@/components/overlays";
 import { Button, cx } from "@/components/ui";
+import { checkForUpdate } from "@/features/updater";
 import { useAsync } from "@/hooks/useAsync";
 import { api, errorMessage } from "@/lib/api";
 import { displayPath, formatBytes, formatRelative, plural } from "@/lib/format";
@@ -341,14 +343,18 @@ function ShortcutsSection() {
 }
 
 function AboutSection() {
+  const version = useAsync(() => getVersion(), []);
   return (
     <Section id="about" title="About Musictify">
       <div className="flex items-center gap-4">
         <img src="/musictify.webp" alt="" width={56} height={56} />
         <div>
-          <div className="text-lg font-bold">Musictify 0.1.0</div>
+          <div className="text-lg font-bold">Musictify {version.data ?? ""}</div>
           <div className="text-sm text-muted">Your Music. Your Cloud. Your Rules.</div>
         </div>
+        <Button variant="secondary" className="ml-auto" onClick={() => checkForUpdate(true)}>
+          Check for updates
+        </Button>
       </div>
       <p className="text-sm text-muted">
         Free and open-source software under the MIT License. Built with Tauri, Rust, React, rodio and Symphonia. See THIRD_PARTY_NOTICES.md for dependency licenses.

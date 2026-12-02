@@ -354,17 +354,25 @@ impl Library {
         let mut report = self.import_paths(&files, Some(folder_id), &root, true, progress, cancel)?;
 
         if !report.cancelled {
-            // Remove tracks whose files disappeared from this folder.
+            // Remove tracks whose files disappeared from this folder. Tracks also stored in the cloud
+            // stay in the library as cloud-only tracks and stream from there.
             let on_disk: std::collections::HashSet<String> = files.iter().map(|p| path_key(p)).collect();
             let mut conn = self.conn();
             let tx = conn.transaction()?;
-            let known: Vec<(String, String)> = {
-                let mut stmt = tx.prepare("SELECT id, path FROM tracks WHERE folder_id = ?1")?;
-                let rows = stmt.query_map([folder_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            let known: Vec<(String, String, Option<String>)> = {
+                let mut stmt = tx.prepare("SELECT id, path, cloud_audio_key FROM tracks WHERE folder_id = ?1")?;
+                let rows = stmt.query_map([folder_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
                 rows.collect::<rusqlite::Result<_>>()?
             };
-            for (id, path) in known {
+            for (id, path, cloud_key) in known {
                 if !on_disk.contains(&path) {
+                    if let Some(key) = cloud_key {
+                        tx.execute(
+                            "UPDATE tracks SET path = ?2, folder_id = NULL, updated_at = ?3 WHERE id = ?1",
+                            params![id, format!("{}{key}", crate::cloud::CLOUD_PATH_PREFIX), now_ms()],
+                        )?;
+                        continue;
+                    }
                     tx.execute("DELETE FROM tracks_fts WHERE track_id = ?1", [&id])?;
                     tx.execute("DELETE FROM tracks WHERE id = ?1", [&id])?;
                     report.removed += 1;

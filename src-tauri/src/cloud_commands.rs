@@ -139,3 +139,8 @@ pub fn cloud_clear_jobs(state: State<'_, AppState>) {
 pub async fn cloud_sync_now(state: State<'_, AppState>) -> CmdResult<(usize, usize)> {
     run(&state.cloud, |c| c.sync_now()).await
 }
+
+#[tauri::command]
+pub async fn cloud_resync(state: State<'_, AppState>) -> CmdResult<(usize, usize)> {
+    run(&state.cloud, |c| c.resync_from_cloud()).await
+}

@@ -96,6 +96,27 @@ fn scan(lib: &Library, folder_id: &str) -> musictify_library::ScanReport {
 }
 
 #[test]
+fn deleted_files_that_are_in_the_cloud_stay_as_cloud_tracks() {
+    let Some(f) = fixture() else { return };
+    let folder = f.lib.add_folder(&f.music).unwrap();
+    scan(&f.lib, &folder.id);
+    let tracks = f.lib.tracks(&TrackQuery::default()).unwrap();
+    let (kept, gone) = (
+        tracks.iter().find(|t| t.title == "Neon Avenue").unwrap(),
+        tracks.iter().find(|t| t.title == "Midnight Signal").unwrap(),
+    );
+    f.lib.set_track_cloud(&kept.id, "sha", "audio/neon.flac", None).unwrap();
+    std::fs::remove_file(&kept.path).unwrap();
+    std::fs::remove_file(&gone.path).unwrap();
+
+    let r = scan(&f.lib, &folder.id);
+    assert_eq!(r.removed, 1, "{r:?}");
+    let t = f.lib.track(&kept.id).unwrap();
+    assert_eq!((t.path.as_str(), t.in_cloud, t.local_file), ("cloud://audio/neon.flac", true, false));
+    assert!(f.lib.track(&gone.id).is_err());
+}
+
+#[test]
 fn several_artists_are_credited_separately() {
     let Some(f) = fixture() else { return };
     make_track(&f.music.join("duo.flac"), "Duet", "Kite Lantern/Nova Reed", "Pair", 1, "Folk", 2, None);

@@ -1,7 +1,7 @@
 {
   "name": "musictify",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your Music. Your Cloud. Your Rules. A free, open-source, privacy-first music player.",
   "license": "MIT",
   "type": "module",
@@ -18,6 +18,7 @@
     "@tanstack/react-virtual": "3.14.31",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "lucide-react": "1.85.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

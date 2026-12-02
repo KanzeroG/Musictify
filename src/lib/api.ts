@@ -123,6 +123,7 @@ export const api = {
   cloudRetryJob: (id: number) => invoke<void>("cloud_retry_job", { id }),
   cloudClearJobs: () => invoke<void>("cloud_clear_jobs"),
   cloudSyncNow: () => invoke<[number, number]>("cloud_sync_now"),
+  cloudResync: () => invoke<[number, number]>("cloud_resync"),
 
   // settings
   settings: () => invoke<Record<string, unknown>>("get_settings"),
