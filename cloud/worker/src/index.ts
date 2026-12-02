@@ -4,18 +4,35 @@
 import { authenticate, pair, refresh, verifyStreamUrl } from "./auth";
 import { cancelJob, claimJob, createJob, listJobs, remoteIngestEnabled, updateJob } from "./ingest";
 import { abortUpload, completeUpload, createUpload, orphans, PART_SIZE, streamObject, streamUrl, uploadPart, usage } from "./media";
-import { R2Backend } from "./storage";
+import { S3Backend } from "./s3";
+import { R2Backend, type StorageBackend } from "./storage";
 import { pull, push } from "./sync";
 import { Env, errorResponse, HttpError, json } from "./util";
 
 // Note: the main module must only export handlers; workerd treats named exports as entrypoints.
 const API_VERSION = 1;
 
+function storage(env: Env): StorageBackend {
+  if (env.S3_ENDPOINT) {
+    if (!env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+      throw new HttpError(503, "not_configured", "S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set");
+    }
+    return new S3Backend({
+      endpoint: env.S3_ENDPOINT,
+      bucket: env.S3_BUCKET,
+      region: env.S3_REGION,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    });
+  }
+  if (!env.MEDIA) throw new HttpError(503, "not_configured", "No storage is configured");
+  return new R2Backend(env.MEDIA);
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const p = url.pathname.replace(/\/+$/, "");
   const m = req.method;
-  const store = new R2Backend(env.MEDIA);
 
   // ---- public ----
   if (p === "/v1/health" && m === "GET") return json({ ok: true, service: "musictify-api", apiVersion: API_VERSION });
@@ -24,7 +41,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (p.startsWith("/v1/stream/") && (m === "GET" || m === "HEAD")) {
     const key = decodeURIComponent(p.slice("/v1/stream/".length));
     await verifyStreamUrl(env, key, url);
-    return streamObject(req, store, key);
+    return streamObject(req, storage(env), key);
   }
   // Compute-service endpoints authenticate with their own token.
   if (p === "/v1/ingest/claim" && m === "POST") return claimJob(req, env);
@@ -49,23 +66,23 @@ async function route(req: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 204 });
   }
 
-  if (p === "/v1/uploads" && m === "POST") return createUpload(req, env, store, dev);
+  if (p === "/v1/uploads" && m === "POST") return createUpload(req, env, storage(env), dev);
   const part = /^\/v1\/uploads\/([^/]+)\/parts\/(\d+)$/.exec(p);
-  if (part && m === "PUT") return uploadPart(req, env, store, decodeURIComponent(part[1]), Number(part[2]));
+  if (part && m === "PUT") return uploadPart(req, env, storage(env), decodeURIComponent(part[1]), Number(part[2]));
   const up = /^\/v1\/uploads\/([^/]+)(\/complete)?$/.exec(p);
-  if (up && up[2] && m === "POST") return completeUpload(req, env, store, dev, decodeURIComponent(up[1]));
-  if (up && !up[2] && m === "DELETE") return abortUpload(env, store, decodeURIComponent(up[1]));
+  if (up && up[2] && m === "POST") return completeUpload(req, env, storage(env), dev, decodeURIComponent(up[1]));
+  if (up && !up[2] && m === "DELETE") return abortUpload(env, storage(env), decodeURIComponent(up[1]));
 
   if (p.startsWith("/v1/objects/")) {
     const rest = decodeURIComponent(p.slice("/v1/objects/".length));
     if (rest.endsWith("/url") && m === "GET") return streamUrl(req, env, rest.slice(0, -4));
-    if (m === "GET" || m === "HEAD") return streamObject(req, store, rest);
+    if (m === "GET" || m === "HEAD") return streamObject(req, storage(env), rest);
   }
 
   if (p === "/v1/sync/push" && m === "POST") return push(req, env, dev);
   if (p === "/v1/sync/pull" && m === "GET") return pull(url, env);
 
-  if (p === "/v1/maintenance/orphans" && m === "POST") return orphans(env, store, url.searchParams.get("apply") === "true");
+  if (p === "/v1/maintenance/orphans" && m === "POST") return orphans(env, storage(env), url.searchParams.get("apply") === "true");
 
   if (p === "/v1/ingest/jobs" && m === "POST") return createJob(req, env, dev);
   if (p === "/v1/ingest/jobs" && m === "GET") return listJobs(env);

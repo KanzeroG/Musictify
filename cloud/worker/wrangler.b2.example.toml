@@ -1,0 +1,25 @@
+# Musictify Cloud API with Backblaze B2 instead of R2. See CLOUD_SETUP.md ("Backblaze B2").
+# Copy to wrangler.b2.toml (git-ignored) and fill in your own values.
+name = "musictify-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Kept below B2's free 10 GB.
+QUOTA_BYTES = "9000000000"
+S3_ENDPOINT = "s3.us-west-004.backblazeb2.com"
+S3_BUCKET = "your-bucket-name"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "musictify"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Secrets (never put these in this file):
+#   OWNER_PASSPHRASE, TOKEN_SECRET
+#   S3_ACCESS_KEY_ID       the B2 keyID
+#   S3_SECRET_ACCESS_KEY   the B2 applicationKey

@@ -1,7 +1,6 @@
-// Storage backend abstraction. The API talks to this interface only, so other S3-compatible
-// providers (Backblaze B2, Tencent COS, AWS S3, MinIO) can be added behind the same API
-// (e.g. via signed S3 requests) without changing clients. R2 via the Workers binding is the
-// first implementation: no storage credentials ever leave Cloudflare.
+// Storage backend abstraction. The API talks to this interface only, so providers can change
+// without changing clients: R2 through the Workers binding (below) or any S3-compatible service
+// (s3.ts). Storage credentials never leave Cloudflare.
 
 export interface StoredObject {
   size: number;
@@ -18,11 +17,12 @@ export interface PartResult {
 }
 
 export interface StorageBackend {
+  /** Most keys `delete` can handle in one invocation, when limited. */
+  readonly maxDeletes?: number;
   head(key: string): Promise<{ size: number; contentType: string; etag: string } | null>;
   get(key: string, range?: Headers): Promise<StoredObject | null>;
-  put(key: string, body: ReadableStream | ArrayBuffer, contentType: string, sha256?: string): Promise<{ size: number }>;
   createMultipart(key: string, contentType: string): Promise<string>;
-  uploadPart(key: string, uploadId: string, partNumber: number, body: ReadableStream | ArrayBuffer): Promise<PartResult>;
+  uploadPart(key: string, uploadId: string, partNumber: number, body: ReadableStream, size: number): Promise<PartResult>;
   completeMultipart(key: string, uploadId: string, parts: PartResult[]): Promise<{ size: number }>;
   abortMultipart(key: string, uploadId: string): Promise<void>;
   delete(keys: string[]): Promise<void>;
@@ -48,18 +48,12 @@ export class R2Backend implements StorageBackend {
     return { size: o.size, contentType: o.httpMetadata?.contentType ?? "application/octet-stream", etag: o.httpEtag, range: r, body: o.body };
   }
 
-  async put(key: string, body: ReadableStream | ArrayBuffer, contentType: string, sha256?: string) {
-    const o = await this.bucket.put(key, body, { httpMetadata: { contentType }, sha256 });
-    if (!o) throw new Error("put failed");
-    return { size: o.size };
-  }
-
   async createMultipart(key: string, contentType: string) {
     const u = await this.bucket.createMultipartUpload(key, { httpMetadata: { contentType } });
     return u.uploadId;
   }
 
-  async uploadPart(key: string, uploadId: string, partNumber: number, body: ReadableStream | ArrayBuffer) {
+  async uploadPart(key: string, uploadId: string, partNumber: number, body: ReadableStream) {
     const p = await this.bucket.resumeMultipartUpload(key, uploadId).uploadPart(partNumber, body);
     return { partNumber: p.partNumber, etag: p.etag };
   }

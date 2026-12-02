@@ -1,6 +1,12 @@
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  /** R2 storage. Unset when an S3-compatible service is configured instead. */
+  MEDIA?: R2Bucket;
+  S3_ENDPOINT?: string;
+  S3_BUCKET?: string;
+  S3_REGION?: string;
+  S3_ACCESS_KEY_ID?: string;
+  S3_SECRET_ACCESS_KEY?: string;
   QUOTA_BYTES?: string;
   OWNER_PASSPHRASE?: string;
   TOKEN_SECRET?: string;

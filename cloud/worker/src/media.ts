@@ -89,7 +89,7 @@ export async function uploadPart(req: Request, env: Env, store: StorageBackend, 
   const len = Number(req.headers.get("content-length"));
   if (len !== expected) throw new HttpError(400, "bad_part_size", `Part ${partNumber} must be ${expected} bytes`);
   if (!req.body) throw new HttpError(400, "no_body", "Missing body");
-  const part = await store.uploadPart(u.key, uploadId, partNumber, req.body);
+  const part = await store.uploadPart(u.key, uploadId, partNumber, req.body, expected);
   return json(part);
 }
 
@@ -183,12 +183,15 @@ export async function orphans(env: Env, store: StorageBackend, apply: boolean): 
   )
     .bind(now() - graceMs)
     .all<{ key: string; size: number }>();
-  const keys = rows.results.map((r) => r.key);
-  const bytes = rows.results.reduce((a, r) => a + r.size, 0);
+  const found = rows.results.length;
+  // Applying may be limited per call; the caller repeats while `remaining` is above zero.
+  const batch = apply ? rows.results.slice(0, store.maxDeletes ?? found) : rows.results;
+  const keys = batch.map((r) => r.key);
+  const bytes = batch.reduce((a, r) => a + r.size, 0);
   if (apply && keys.length) {
     await store.delete(keys);
     const stmts = keys.map((k) => env.DB.prepare("DELETE FROM objects WHERE key = ?").bind(k));
     for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
   }
-  return json({ orphans: keys.length, bytes, deleted: apply });
+  return json({ orphans: keys.length, bytes, deleted: apply, remaining: found - keys.length });
 }
