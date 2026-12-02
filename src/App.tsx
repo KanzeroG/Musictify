@@ -9,6 +9,7 @@ import { PlayerBar } from "@/layouts/PlayerBar";
 import { RightPanel } from "@/layouts/RightPanel";
 import { Sidebar } from "@/layouts/Sidebar";
 import { TitleBar } from "@/layouts/TitleBar";
+import { checkForUpdate } from "@/features/updater";
 import { api, errorMessage } from "@/lib/api";
 import { ArtistPage } from "@/pages/Artist";
 import { AlbumPage, DownloadsPage, LikedPage, MixPage, PlaylistPage, RecentPage } from "@/pages/collections";
@@ -141,6 +142,13 @@ export function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const dropping = useFileDrop();
   useGlobalShortcuts();
+
+  // Quiet update check shortly after start; development builds have nothing to update to.
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    const id = window.setTimeout(() => checkForUpdate(false), 8000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

@@ -43,6 +43,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         cloud_jobs,
         cloud_cancel_job,
         cloud_cancel_all_jobs,
+        cloud_resync,
         cloud_retry_job,
         cloud_clear_jobs,
         cloud_sync_now,
