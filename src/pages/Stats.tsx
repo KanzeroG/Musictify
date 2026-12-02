@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Artwork, cx, EmptyState, Skeleton } from "@/components/ui";
 import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
-import { formatLongDuration } from "@/lib/format";
+import { formatLongDuration, plural } from "@/lib/format";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { useUi } from "@/stores/ui";
@@ -76,7 +76,7 @@ export function StatsPage() {
                         <span className="block truncate">{t.title}</span>
                         <span className="block truncate text-sm text-muted">{t.artistName}</span>
                       </span>
-                      <span className="text-sm tabular text-muted">{n} plays</span>
+                      <span className="text-sm tabular text-muted">{plural(n, "play")}</span>
                     </button>
                   </li>
                 ))}
@@ -91,7 +91,7 @@ export function StatsPage() {
                       <span className="w-6 text-right tabular text-muted">{i + 1}</span>
                       <Artwork id={a.artworkId} className="h-10 w-10" rounded="rounded-full" />
                       <span className="flex-1 truncate">{a.name}</span>
-                      <span className="text-sm tabular text-muted">{n} plays</span>
+                      <span className="text-sm tabular text-muted">{plural(n, "play")}</span>
                     </button>
                   </li>
                 ))}

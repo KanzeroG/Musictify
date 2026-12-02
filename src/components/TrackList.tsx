@@ -7,6 +7,7 @@ import type { SortField, Track } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
 import { useUi } from "@/stores/ui";
+import { ArtistLinks } from "./ArtistLinks";
 import { LikeIcon } from "./motion";
 import { Artwork, cx, EqualizerIcon, PlayGlyph, Tooltip, useElementWidth } from "./ui";
 
@@ -361,16 +362,7 @@ const TrackRow = memo(function TrackRow(p: RowProps) {
                 Unsupported
               </span>
             )}
-            <button
-              type="button"
-              className="hover:text-fg hover:underline"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate({ name: "artist", id: t.artistId });
-              }}
-            >
-              {t.artistName}
-            </button>
+            <ArtistLinks track={t} />
           </div>
         </div>
       </div>

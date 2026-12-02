@@ -121,6 +121,11 @@ pub fn cloud_cancel_job(state: State<'_, AppState>, id: i64) {
 }
 
 #[tauri::command]
+pub fn cloud_cancel_all_jobs(state: State<'_, AppState>) {
+    state.cloud.cancel_all_jobs();
+}
+
+#[tauri::command]
 pub fn cloud_retry_job(state: State<'_, AppState>, id: i64) {
     state.cloud.retry_job(id);
 }

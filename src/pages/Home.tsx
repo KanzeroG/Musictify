@@ -6,7 +6,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { api } from "@/lib/api";
 import { ART } from "@/lib/art";
 import { dominantColor } from "@/lib/artwork";
-import { greeting } from "@/lib/format";
+import { greeting, plural } from "@/lib/format";
 import type { Route } from "@/stores/ui";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
@@ -178,7 +178,7 @@ export function HomePage() {
                 <MediaCard
                   key={t.id}
                   title={t.title}
-                  subtitle={`${t.artistName} • ${t.playCount} plays`}
+                  subtitle={`${t.artistName} • ${plural(t.playCount, "play")}`}
                   artworkId={t.artworkId}
                   onOpen={() => (t.albumId ? navigate({ name: "album", id: t.albumId }) : navigate({ name: "artist", id: t.artistId }))}
                   onPlay={() => playTrackList(top.data!.map((x) => x.id), i)}

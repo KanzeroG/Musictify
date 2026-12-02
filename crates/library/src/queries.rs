@@ -2,17 +2,20 @@
 
 use rusqlite::{params, params_from_iter, OptionalExtension, Row};
 
+use crate::artists::{set_credits, upsert_artists};
 use crate::scan::{prune_orphans, refresh_fts, upsert_album, upsert_artist};
 use crate::{
-    now_ms, AlbumSummary, ArtistSummary, Error, Library, LibraryCounts, Result, SearchResults, SortField, Track,
-    TrackEdit, TrackQuery, TrackSource,
+    now_ms, AlbumSummary, ArtistRef, ArtistSummary, Error, Library, LibraryCounts, Result, SearchResults, SortField,
+    Track, TrackEdit, TrackQuery, TrackSource,
 };
 
 pub(crate) const TRACK_SELECT: &str = "
 SELECT t.id, t.path, t.title, t.artist_id, ar.name, t.album_id, al.title, t.track_no, t.disc_no, t.year, t.genre,
        t.duration_ms, t.bitrate_kbps, t.sample_rate, t.codec, COALESCE(t.artwork_id, al.artwork_id),
        (fav.entity_id IS NOT NULL), t.play_count, t.last_played_at, t.added_at, t.playable,
-       (t.cloud_audio_key IS NOT NULL), (t.path NOT LIKE 'cloud://%' OR dl.track_id IS NOT NULL), dl.kind
+       (t.cloud_audio_key IS NOT NULL), (t.path NOT LIKE 'cloud://%' OR dl.track_id IS NOT NULL), dl.kind,
+       (SELECT json_group_array(json_object('id', ca.id, 'name', ca.name) ORDER BY c.position)
+          FROM track_credits c JOIN artists ca ON ca.id = c.artist_id WHERE c.track_id = t.id)
 FROM tracks t
 JOIN artists ar ON ar.id = t.artist_id
 LEFT JOIN albums al ON al.id = t.album_id
@@ -20,12 +23,18 @@ LEFT JOIN favorites fav ON fav.entity_type = 'track' AND fav.entity_id = t.id
 LEFT JOIN downloads dl ON dl.track_id = t.id";
 
 pub(crate) fn track_from_row(r: &Row) -> rusqlite::Result<Track> {
+    let artist_id: String = r.get(3)?;
+    let mut artists: Vec<ArtistRef> = serde_json::from_str(&r.get::<_, String>(24)?).unwrap_or_default();
+    if artists.is_empty() {
+        artists.push(ArtistRef { id: artist_id.clone(), name: r.get(4)? });
+    }
     Ok(Track {
         id: r.get(0)?,
         path: r.get(1)?,
         title: r.get(2)?,
-        artist_id: r.get(3)?,
-        artist_name: r.get(4)?,
+        artist_id,
+        artist_name: artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
+        artists,
         album_id: r.get(5)?,
         album_title: r.get(6)?,
         track_no: r.get(7)?,
@@ -73,10 +82,10 @@ fn album_from_row(r: &Row) -> rusqlite::Result<AlbumSummary> {
 
 const ARTIST_SELECT: &str = "
 SELECT ar.id, ar.name,
-       (SELECT COUNT(*) FROM tracks t WHERE t.artist_id = ar.id),
+       (SELECT COUNT(*) FROM track_credits c WHERE c.artist_id = ar.id),
        (SELECT COUNT(*) FROM albums a WHERE a.artist_id = ar.id),
-       (SELECT COALESCE(t.artwork_id, a.artwork_id) FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
-         WHERE t.artist_id = ar.id AND COALESCE(t.artwork_id, a.artwork_id) IS NOT NULL LIMIT 1),
+       (SELECT COALESCE(t.artwork_id, a.artwork_id) FROM track_credits c JOIN tracks t ON t.id = c.track_id LEFT JOIN albums a ON a.id = t.album_id
+         WHERE c.artist_id = ar.id AND COALESCE(t.artwork_id, a.artwork_id) IS NOT NULL LIMIT 1),
        (fav.entity_id IS NOT NULL)
 FROM artists ar
 LEFT JOIN favorites fav ON fav.entity_type = 'artist' AND fav.entity_id = ar.id";
@@ -140,7 +149,9 @@ impl Library {
             TrackSource::Artist(id) => {
                 args.push(id.clone().into());
                 let n = args.len();
-                wheres.push(format!("(t.artist_id = ?{n} OR al.artist_id = ?{n})"));
+                wheres.push(format!(
+                    "(al.artist_id = ?{n} OR t.id IN (SELECT track_id FROM track_credits WHERE artist_id = ?{n}))"
+                ));
                 "t.play_count DESC, al.year DESC, al.title COLLATE NOCASE, t.track_no"
             }
             TrackSource::Playlist(id) => {
@@ -198,9 +209,9 @@ impl Library {
         let mut stmt = conn.prepare(&format!("{TRACK_SELECT} WHERE t.id IN ({placeholders})"))?;
         let found: Vec<Track> =
             stmt.query_map(params_from_iter(ids), track_from_row)?.collect::<rusqlite::Result<_>>()?;
-        let mut by_id: std::collections::HashMap<String, Track> =
-            found.into_iter().map(|t| (t.id.clone(), t)).collect();
-        Ok(ids.iter().filter_map(|id| by_id.remove(id)).collect())
+        // Not removed on use: a playlist may contain the same track more than once.
+        let by_id: std::collections::HashMap<String, Track> = found.into_iter().map(|t| (t.id.clone(), t)).collect();
+        Ok(ids.iter().filter_map(|id| by_id.get(id).cloned()).collect())
     }
 
     pub fn albums(&self) -> Result<Vec<AlbumSummary>> {
@@ -246,9 +257,9 @@ impl Library {
 
     pub fn artists(&self) -> Result<Vec<ArtistSummary>> {
         let conn = self.conn();
-        // Only artists with tracks of their own or albums (skip pure "featuring" leftovers).
+        // Skip artists that no track or album refers to.
         let mut stmt = conn.prepare_cached(&format!(
-            "{ARTIST_SELECT} WHERE EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = ar.id)
+            "{ARTIST_SELECT} WHERE EXISTS (SELECT 1 FROM track_credits c WHERE c.artist_id = ar.id)
                 OR EXISTS (SELECT 1 FROM albums a WHERE a.artist_id = ar.id)
              ORDER BY ar.name COLLATE NOCASE"
         ))?;
@@ -386,14 +397,16 @@ impl Library {
                     .optional()?
                     .ok_or_else(|| Error::NotFound(format!("track {id}")))?
             };
-            let artist = edit
-                .artist
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or(&current.artist_name)
-                .to_string();
-            let artist_id = upsert_artist(&tx, &artist)?;
+            // An unchanged artist field keeps the existing credits; otherwise ";" separates artists.
+            let artist_ids: Vec<String> = match edit.artist.as_deref().map(str::trim) {
+                Some(a) if !a.is_empty() && a != current.artist_name => {
+                    let names: Vec<String> =
+                        a.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+                    upsert_artists(&tx, &names)?
+                }
+                _ => current.artists.iter().map(|a| a.id.clone()).collect(),
+            };
+            let artist_id = artist_ids[0].clone();
             let album_title = match &edit.album {
                 Some(a) if a.trim().is_empty() => None,
                 Some(a) => Some(a.trim().to_string()),
@@ -437,6 +450,7 @@ impl Library {
                     now_ms()
                 ],
             )?;
+            set_credits(&tx, id, &artist_ids)?;
             refresh_fts(&tx, id)?;
             prune_orphans(&tx)?;
             tx.commit()?;
@@ -472,7 +486,7 @@ impl Library {
         let conn = self.conn();
         Ok(conn.query_row(
             "SELECT (SELECT COUNT(*) FROM tracks), (SELECT COUNT(*) FROM albums),
-                    (SELECT COUNT(*) FROM artists WHERE id IN (SELECT artist_id FROM tracks UNION SELECT artist_id FROM albums)),
+                    (SELECT COUNT(*) FROM artists WHERE id IN (SELECT artist_id FROM track_credits UNION SELECT artist_id FROM albums)),
                     (SELECT COUNT(*) FROM playlists), (SELECT COUNT(*) FROM favorites WHERE entity_type = 'track'),
                     (SELECT COALESCE(SUM(file_size), 0) FROM tracks), (SELECT COALESCE(SUM(duration_ms), 0) FROM tracks)",
             [],

@@ -10,7 +10,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { playlistMenu } from "@/layouts/Sidebar";
 import { api, errorMessage } from "@/lib/api";
 import { ART } from "@/lib/art";
-import { formatLongDuration, plural } from "@/lib/format";
+import { displayPath, formatLongDuration, plural } from "@/lib/format";
 import type { SortField, Track, TrackSource } from "@/lib/types";
 import { useLibrary } from "@/stores/library";
 import { usePlayer } from "@/stores/player";
@@ -176,7 +176,7 @@ export async function addMusicFolder() {
   if (typeof path !== "string") return;
   try {
     const f = await api.addFolder(path);
-    toast(`Scanning ${f.path}…`);
+    toast(`Scanning ${displayPath(f.path)}…`);
   } catch (e) {
     toast(errorMessage(e), "error");
   }

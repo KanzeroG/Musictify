@@ -96,6 +96,38 @@ fn scan(lib: &Library, folder_id: &str) -> musictify_library::ScanReport {
 }
 
 #[test]
+fn several_artists_are_credited_separately() {
+    let Some(f) = fixture() else { return };
+    make_track(&f.music.join("duo.flac"), "Duet", "Kite Lantern/Nova Reed", "Pair", 1, "Folk", 2, None);
+    make_track(&f.music.join("band.flac"), "Loud", "AC/DC", "Volts", 1, "Rock", 2, None);
+    let folder = f.lib.add_folder(&f.music).unwrap();
+    scan(&f.lib, &folder.id);
+
+    let artists = f.lib.artists().unwrap();
+    let names: Vec<_> = artists.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["AC/DC", "Aurora Fields", "Kite Lantern", "Nova Reed"]);
+    let by = |name: &str| {
+        let id = artists.iter().find(|a| a.name == name).unwrap().id.clone();
+        f.lib.tracks(&TrackQuery { source: Some(TrackSource::Artist(id)), ..Default::default() }).unwrap()
+    };
+    assert_eq!(by("Kite Lantern").len(), 2);
+    let duet = by("Nova Reed").remove(0);
+    assert_eq!((duet.title.as_str(), duet.artist_name.as_str()), ("Duet", "Kite Lantern, Nova Reed"));
+    assert_eq!(f.lib.search("nova", 10).unwrap().tracks.len(), 1);
+
+    // Saving the edit dialog without touching the artist keeps both credits.
+    let edit = TrackEdit { title: Some("Duet 2".into()), artist: Some(duet.artist_name.clone()), ..Default::default() };
+    assert_eq!(f.lib.update_track(&duet.id, &edit).unwrap().artists.len(), 2);
+    let edit = TrackEdit { artist: Some("Solo, The Act; Guest".into()), ..Default::default() };
+    let t = f.lib.update_track(&duet.id, &edit).unwrap();
+    assert_eq!(t.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Solo, The Act", "Guest"]);
+    assert!(!f.lib.artists().unwrap().iter().any(|a| a.name == "Nova Reed"), "unused artist pruned");
+
+    let twice = f.lib.tracks_by_ids(&[t.id.clone(), t.id.clone()]).unwrap();
+    assert_eq!(twice.len(), 2, "the same track may appear twice in a playlist");
+}
+
+#[test]
 fn scan_rescan_and_browse() {
     let Some(f) = fixture() else { return };
     let folder = f.lib.add_folder(&f.music).unwrap();

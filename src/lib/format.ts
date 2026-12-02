@@ -23,6 +23,12 @@ export function plural(n: number, word: string, pluralWord = `${word}s`): string
   return `${n.toLocaleString()} ${n === 1 ? word : pluralWord}`;
 }
 
+/** Hide the Windows extended-length prefix that canonical paths carry. */
+export function displayPath(path: string): string {
+  if (path.startsWith("\\\\?\\UNC\\")) return `\\\\${path.slice(8)}`;
+  return path.startsWith("\\\\?\\") ? path.slice(4) : path;
+}
+
 export function formatBytes(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;

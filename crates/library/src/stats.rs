@@ -44,8 +44,8 @@ impl Library {
 
         let top_artist_ids: Vec<(String, u32)> = {
             let mut stmt = conn.prepare(
-                "SELECT t.artist_id, COUNT(*) AS n FROM play_history h JOIN tracks t ON t.id = h.track_id
-                 WHERE h.played_at >= ?1 AND h.played_at < ?2 GROUP BY t.artist_id ORDER BY n DESC LIMIT 10",
+                "SELECT c.artist_id, COUNT(*) AS n FROM play_history h JOIN track_credits c ON c.track_id = h.track_id
+                 WHERE h.played_at >= ?1 AND h.played_at < ?2 GROUP BY c.artist_id ORDER BY n DESC LIMIT 10",
             )?;
             let rows = stmt.query_map(params![from, to], |r| Ok((r.get(0)?, r.get(1)?)))?;
             rows.collect::<rusqlite::Result<_>>()?
@@ -112,7 +112,7 @@ impl Library {
                 let conn = self.conn();
                 let mut stmt = conn.prepare(
                     "SELECT t.id, COALESCE(t.artwork_id, al.artwork_id) FROM tracks t LEFT JOIN albums al ON al.id = t.album_id
-                     WHERE t.playable = 1 AND (t.artist_id = ?1 OR (t.genre IS NOT NULL AND t.genre COLLATE NOCASE IN
+                     WHERE t.playable = 1 AND (t.id IN (SELECT track_id FROM track_credits WHERE artist_id = ?1) OR (t.genre IS NOT NULL AND t.genre COLLATE NOCASE IN
                         (SELECT DISTINCT genre FROM tracks WHERE artist_id = ?1 AND genre IS NOT NULL)))",
                 )?;
                 let rows = stmt.query_map([&artist_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
@@ -154,12 +154,14 @@ impl Library {
     /// Library tracks related to `track_id` (same artist, album artist or genre), ordered by
     /// how often they were played. Used for "related tracks" and queue continuation.
     pub fn related_tracks(&self, track_id: &str, limit: u32) -> Result<Vec<Track>> {
+        const SHARES_ARTIST: &str = "t.id IN (SELECT track_id FROM track_credits WHERE artist_id IN
+                   (SELECT artist_id FROM track_credits WHERE track_id = ?1))";
         let conn = self.conn();
         let mut stmt = conn.prepare(&format!(
-            "{TRACK_SELECT}, (SELECT artist_id, genre, album_id FROM tracks WHERE id = ?1) seed
-             WHERE t.id != ?1 AND t.playable = 1 AND (t.artist_id = seed.artist_id OR
+            "{TRACK_SELECT}, (SELECT genre, album_id FROM tracks WHERE id = ?1) seed
+             WHERE t.id != ?1 AND t.playable = 1 AND ({SHARES_ARTIST} OR
                    (seed.genre IS NOT NULL AND t.genre = seed.genre COLLATE NOCASE))
-             ORDER BY (t.artist_id = seed.artist_id) DESC, (t.album_id IS seed.album_id) ASC, t.play_count DESC, random()
+             ORDER BY ({SHARES_ARTIST}) DESC, (t.album_id IS seed.album_id) ASC, t.play_count DESC, random()
              LIMIT ?2"
         ))?;
         let rows = stmt.query_map(params![track_id, limit], track_from_row)?;

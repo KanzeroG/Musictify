@@ -2,6 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ArtistRef {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
@@ -9,7 +15,10 @@ pub struct Track {
     pub path: String,
     pub title: String,
     pub artist_id: String,
+    /// Every credited artist, joined for display.
     pub artist_name: String,
+    /// Every credited artist in order; the first is `artist_id`.
+    pub artists: Vec<ArtistRef>,
     pub album_id: Option<String>,
     pub album_title: Option<String>,
     pub track_no: Option<u32>,

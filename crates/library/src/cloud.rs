@@ -6,6 +6,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::artists::{set_credits, upsert_artists};
 use crate::scan::{prune_orphans, refresh_fts, upsert_album, upsert_artist};
 use crate::{new_id, now_ms, Error, Library, Result};
 
@@ -345,6 +346,14 @@ impl Library {
         Ok(n > 0)
     }
 
+    /// Cancel every queued and running job. Returns how many were cancelled.
+    pub fn cancel_all_jobs(&self) -> Result<usize> {
+        Ok(self.conn().execute(
+            "UPDATE jobs SET status = 'cancelled', updated_at = ?1 WHERE status IN ('queued', 'running')",
+            [now_ms()],
+        )?)
+    }
+
     pub fn job_status(&self, id: i64) -> Result<String> {
         Ok(self.conn().query_row("SELECT status FROM jobs WHERE id = ?1", [id], |r| r.get(0))?)
     }
@@ -389,7 +398,9 @@ impl Library {
         {
             let mut stmt = conn.prepare(
                 "SELECT t.id, t.title, ar.name, al.title, aa.name, t.track_no, t.disc_no, t.year, t.genre, t.duration_ms, t.codec,
-                        t.bitrate_kbps, t.sample_rate, t.cloud_audio_key, t.cloud_artwork_key, t.content_sha256, t.added_at, t.updated_at, t.path
+                        t.bitrate_kbps, t.sample_rate, t.cloud_audio_key, t.cloud_artwork_key, t.content_sha256, t.added_at, t.updated_at, t.path,
+                        (SELECT json_group_array(ca.name ORDER BY c.position) FROM track_credits c JOIN artists ca ON ca.id = c.artist_id
+                          WHERE c.track_id = t.id)
                  FROM tracks t JOIN artists ar ON ar.id = t.artist_id LEFT JOIN albums al ON al.id = t.album_id
                  LEFT JOIN artists aa ON aa.id = al.artist_id
                  WHERE t.cloud_audio_key IS NOT NULL AND t.updated_at > ?1",
@@ -400,7 +411,8 @@ impl Library {
                     kind: "track".into(),
                     id: r.get(0)?,
                     data: Some(json!({
-                        "title": r.get::<_, String>(1)?, "artist": r.get::<_, String>(2)?, "album": r.get::<_, Option<String>>(3)?,
+                        "title": r.get::<_, String>(1)?, "artist": r.get::<_, String>(2)?,
+                        "artists": serde_json::from_str::<Value>(&r.get::<_, String>(19)?).unwrap_or_default(), "album": r.get::<_, Option<String>>(3)?,
                         "albumArtist": r.get::<_, Option<String>>(4)?, "trackNo": r.get::<_, Option<u32>>(5)?, "discNo": r.get::<_, Option<u32>>(6)?,
                         "year": r.get::<_, Option<i32>>(7)?, "genre": r.get::<_, Option<String>>(8)?, "durationMs": r.get::<_, i64>(9)?,
                         "codec": r.get::<_, Option<String>>(10)?, "bitrateKbps": r.get::<_, Option<u32>>(11)?, "sampleRate": r.get::<_, Option<u32>>(12)?,
@@ -495,7 +507,16 @@ impl Library {
                     if local.is_some_and(|u| u >= c.updated_at) {
                         continue;
                     }
-                    let artist_id = upsert_artist(&tx, s("artist").as_deref().unwrap_or("Unknown Artist"))?;
+                    // "artists" is absent in changes from versions without multi-artist credits.
+                    let mut names: Vec<String> = match d.get("artists").and_then(Value::as_array) {
+                        Some(a) => a.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+                        None => Vec::new(),
+                    };
+                    if names.is_empty() {
+                        names.extend(s("artist"));
+                    }
+                    let artist_ids = upsert_artists(&tx, &names)?;
+                    let artist_id = artist_ids[0].clone();
                     let album_id = match s("album") {
                         Some(a) => {
                             let aa = match s("albumArtist") {
@@ -546,6 +567,7 @@ impl Library {
                             need_artwork.push((c.id.clone(), k));
                         }
                     }
+                    set_credits(&tx, &c.id, &artist_ids)?;
                     refresh_fts(&tx, &c.id)?;
                 }
                 ("track", true) => {
@@ -712,6 +734,12 @@ mod tests {
         l.retry_job(id).unwrap();
         assert!(l.cancel_job(id).unwrap());
         assert_eq!(l.job(id).unwrap().status, "cancelled");
+
+        l.enqueue_job(JobKind::Upload, Some("t2")).unwrap();
+        l.enqueue_job(JobKind::Upload, Some("t3")).unwrap();
+        l.claim_job().unwrap().unwrap();
+        assert_eq!(l.cancel_all_jobs().unwrap(), 2, "queued and running");
+        assert!(l.claim_job().unwrap().is_none());
     }
 
     #[test]
@@ -747,7 +775,7 @@ mod tests {
             kind: "track".into(),
             id: "t1".into(),
             data: Some(
-                json!({"title": title, "artist": "Kite", "album": "Sky", "audioKey": "audio/x.flac", "artworkKey": "artwork/y.jpg", "ext": "flac", "durationMs": 5000}),
+                json!({"title": title, "artist": "Kite", "artists": ["Kite", "Lantern"], "album": "Sky", "audioKey": "audio/x.flac", "artworkKey": "artwork/y.jpg", "ext": "flac", "durationMs": 5000}),
             ),
             updated_at: at,
             deleted: false,
@@ -759,6 +787,10 @@ mod tests {
             (t.title.as_str(), t.path.as_str(), t.album_title.as_deref()),
             ("First", "cloud://audio/x.flac", Some("Sky"))
         );
+
+        assert_eq!(t.artist_name, "Kite, Lantern");
+        let pushed = l.collect_changes(0).unwrap();
+        assert_eq!(pushed[0].data.as_ref().unwrap()["artists"], json!(["Kite", "Lantern"]));
 
         l.apply_remote_changes(&[track("Stale", 50)]).unwrap();
         assert_eq!(l.track("t1").unwrap().title, "First");

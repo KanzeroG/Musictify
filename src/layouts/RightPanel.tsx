@@ -1,6 +1,7 @@
 import { MoreHorizontal, X } from "lucide-react";
 import { useRef } from "react";
 import { useArtworkColor } from "@/components/cards";
+import { ArtistLinks } from "@/components/ArtistLinks";
 import { CoverArt, LikeIcon } from "@/components/motion";
 import { Artwork, cx, IconButton, ResizeHandle } from "@/components/ui";
 import { LyricsView, useLyrics } from "@/features/lyrics";
@@ -87,9 +88,9 @@ function NowPlayingPanel() {
             <button type="button" className="block max-w-full truncate text-2xl font-bold hover:underline" onClick={() => track.albumId && navigate({ name: "album", id: track.albumId })}>
               {track.title}
             </button>
-            <button type="button" className="block max-w-full truncate text-muted hover:text-fg hover:underline" onClick={() => navigate({ name: "artist", id: track.artistId })}>
-              {track.artistName}
-            </button>
+            <div className="truncate text-muted" title={track.artistName}>
+              <ArtistLinks track={track} />
+            </div>
           </div>
           <IconButton label={track.liked ? "Remove from Liked Songs" : "Save to Liked Songs"} onClick={() => toggleLike(track)} className={track.liked ? "!text-accent" : ""}>
             <LikeIcon key={track.id} liked={track.liked} size={20} />

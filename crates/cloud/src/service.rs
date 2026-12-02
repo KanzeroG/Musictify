@@ -354,6 +354,15 @@ impl CloudService {
         self.emit(CloudEvent::JobsChanged);
     }
 
+    pub fn cancel_all_jobs(&self) {
+        // Queued jobs first, so a worker that stops its current job does not claim another one.
+        let _ = self.lib().cancel_all_jobs();
+        for c in self.0.cancels.lock().unwrap().values() {
+            c.store(true, Ordering::SeqCst);
+        }
+        self.emit(CloudEvent::JobsChanged);
+    }
+
     pub fn retry_job(&self, id: i64) {
         let _ = self.lib().retry_job(id);
         self.emit(CloudEvent::JobsChanged);
